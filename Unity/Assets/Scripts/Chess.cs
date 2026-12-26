@@ -19,6 +19,13 @@ public class Pos {
         return p;
     }
     public Pos Clone() { var p=(Pos)MemberwiseClone(); p.B=(int[])B.Clone(); return p; }
+    public void RemovePieceAt(int square) {
+        if (square==7) Castle &= ~1;
+        else if (square==0) Castle &= ~2;
+        else if (square==63) Castle &= ~4;
+        else if (square==56) Castle &= ~8;
+        B[square]=0; Ep=-1; Half=0;
+    }
     static int Sq(int f,int r) => f<0||f>7||r<0||r>7 ? -1 : r*8+f;
 
     public bool Attacked(int sq, bool byWhite) {
