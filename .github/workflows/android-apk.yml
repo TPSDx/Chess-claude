@@ -1,5 +1,9 @@
 name: Android APK
 
+concurrency:
+  group: chess-rogue-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
@@ -61,11 +65,21 @@ jobs:
           allowDirtyBuild: true
           versioning: None
 
+      - name: Verify APK
+        shell: bash
+        run: |
+          APK="ChessRogue_Unity_Project/build/ChessRogue.apk"
+          if [ ! -s "$APK" ]; then
+            echo "::error::Unity build completed without producing $APK"
+            exit 1
+          fi
+          ls -lh "$APK"
+
       - name: Upload APK
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: chess-rogue-android-apk
-          path: ChessRogue_Unity_Project/build/*.apk
-          if-no-files-found: warn
+          path: ChessRogue_Unity_Project/build/ChessRogue.apk
+          if-no-files-found: error
           retention-days: 14
