@@ -208,7 +208,7 @@ public class Game : MonoBehaviour {
         if (extra) {
             extra=false;
             if (!pos.InCheck(false)) {
-                pos.White=true; pos.Ep=-1;
+                pos.White=true; // En-passant право сохраняется до следующего фактического хода.
                 if (pos.Legal().Count>0) { msg="Второй ход"; busy=false; yield break; }
                 pos.White=false;
             }
@@ -253,17 +253,21 @@ public class Game : MonoBehaviour {
             GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
             GUI.color=Color.white;
             bool won=pos.Result().Contains("Победа");
-            GUI.Label(new Rect(0,Screen.height*.3f,Screen.width,Screen.height*.1f),won?"ПОБЕДА":"ПАРТИЯ ОКОНЧЕНА");
-            GUI.Label(new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.1f),won?"Побед: "+victories:pos.Result());
+            bool storyComplete=won&&!endless&&victories>=opponentNames.Length;
+            GUI.Label(new Rect(0,Screen.height*.3f,Screen.width,Screen.height*.1f),storyComplete?"ХОЗЯИН КЛУБА ПОБЕЖДЁН":won?"ПОБЕДА":"ПАРТИЯ ОКОНЧЕНА");
+            GUI.Label(new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.1f),storyComplete?"Пять столов пройдены. История завершена.":won?"Побед: "+victories:pos.Result());
             float x=Screen.width*.1f, w=Screen.width*.8f;
-            if (GUI.Button(new Rect(x,Screen.height*.6f,w,Screen.height*.1f),won?"СЛЕДУЮЩИЙ СОПЕРНИК":"ЕЩЁ ОДНА ПАРТИЯ")) {
+            if (GUI.Button(new Rect(x,Screen.height*.6f,w,Screen.height*.1f),storyComplete?"В ГЛАВНОЕ МЕНЮ":won?"СЛЕДУЮЩИЙ СОПЕРНИК":"ЕЩЁ ОДНА ПАРТИЯ")) {
+                if (storyComplete) {
+                    menu=true; victories=0; endless=false;
+                }
                 pos=Pos.Start(); sel=card=-1; extra=false; busy=false; msg="Ваш ход"; engine="";
                 camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
                 foreach (var c in cards) c.gameObject.SetActive(true);
                 if (!enemy) CreateOpponent();
                 Redraw(); Show();
             }
-            if (GUI.Button(new Rect(x,Screen.height*.74f,w,Screen.height*.09f),"В ГЛАВНОЕ МЕНЮ")) { menu=true; victories=0; pos=Pos.Start(); sel=card=-1; extra=false; engine=""; if (!enemy) CreateOpponent(); Redraw(); Show(); }
+            if (!storyComplete && GUI.Button(new Rect(x,Screen.height*.74f,w,Screen.height*.09f),"В ГЛАВНОЕ МЕНЮ")) { menu=true; victories=0; endless=false; pos=Pos.Start(); sel=card=-1; extra=false; engine=""; if (!enemy) CreateOpponent(); Redraw(); Show(); }
             return;
         }
         if (!grain) {
