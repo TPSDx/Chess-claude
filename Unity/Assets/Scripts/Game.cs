@@ -246,6 +246,6 @@ public class Game : MonoBehaviour {
         }
         if (Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
-        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • ПОСЛЕДНИЙ ХОД")+"\nПОБЕД: "+victories+"\n"+msg+"\n"+engine);
+        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • ПОСЛЕДНИЙ ХОД")+"\nСОПЕРНИК: "+new[]{"Смотритель","Механик","Старый шахтёр","Карточный шулер","Хозяин клуба"}[Mathf.Min(victories,4)]+"\nПОБЕД: "+victories+"\n"+msg+"\n"+engine);
     }
 }
