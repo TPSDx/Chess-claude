@@ -29,23 +29,25 @@ public class Game : MonoBehaviour {
 
     void Start() {
         Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.Portrait;
-        Debug.Log("perft(3)="+pos.Perft(3)+" (ожидается 8902)");
+        long perft3=pos.Perft(3);
+        Debug.Log("perft(3)="+perft3+" (ожидается 8902)");
+        if (perft3!=8902) Debug.LogError("Chess move generator Perft(3) mismatch: "+perft3);
         cam = Camera.main;
         if (!cam) { var cameraObject=new GameObject("Main Camera"); cameraObject.tag="MainCamera"; cam=cameraObject.AddComponent<Camera>(); }
         cam.transform.position=new Vector3(3.5f,8,-13);
         cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=Color.black;
         cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
-        foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.enabled=false;
+        foreach (var l in FindObjectsOfType<Light>()) l.enabled=false;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.2f,.1f,.1f);
         var lamp=new GameObject("Lamp").AddComponent<Light>();
         lamp.type=LightType.Point; lamp.range=30; lamp.intensity=50; lamp.color=new Color(1,.72f,.55f);
-        lamp.shadows=LightShadows.Soft; lamp.transform.position=new Vector3(3.5f,6,3.5f);
+        lamp.shadows=LightShadows.None; lamp.transform.position=new Vector3(3.5f,6,3.5f);
 
         Prim(PrimitiveType.Cube,new Vector3(3.5f,-.4f,3.5f),new Vector3(11,.5f,11),new Color(.18f,.07f,.05f));
         for (int i=0;i<64;i++) tiles[i]=Prim(PrimitiveType.Cube,At(i)+Vector3.down*.1f,new Vector3(1,.2f,1),TileColor(i));
         Scenery();
-        var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var font=Resources.GetBuiltinResource<Font>("Arial.ttf");
         string[] names={"ДВОЙНОЙ\nХОД","МОЛОТОК"};
         for (int i=0;i<2;i++) {
             var c=cards[i]=new GameObject("Card").transform; c.SetParent(cam.transform,false);
