@@ -9,8 +9,9 @@ public class Game : MonoBehaviour {
     readonly Dictionary<Color,Material> mats = new();
     int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories; string msg="Ваш ход";
     Camera cam;
+    Transform opponentRoot;
+    readonly string[] opponentNames={"Смотритель","Механик","Старый шахтёр","Карточный шулер","Хозяин клуба"};
 
-    [RuntimeInitializeOnLoadMethod] static void Boot() => new GameObject("Game").AddComponent<Game>();
 
     static Vector3 At(int i) => new Vector3(i%8,0,i/8);
     static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.12f,.06f,.05f) : new Color(.5f,.36f,.3f);
@@ -29,7 +30,8 @@ public class Game : MonoBehaviour {
     void Start() {
         Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.Portrait;
         Debug.Log("perft(3)="+pos.Perft(3)+" (ожидается 8902)");
-        cam = Camera.main ? Camera.main : new GameObject("Cam").AddComponent<Camera>();
+        cam = Camera.main;
+        if (!cam) { var cameraObject=new GameObject("Main Camera"); cameraObject.tag="MainCamera"; cam=cameraObject.AddComponent<Camera>(); }
         cam.transform.position=new Vector3(3.5f,8,-13);
         cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=Color.black;
         cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
@@ -87,6 +89,28 @@ public class Game : MonoBehaviour {
         // Модель противника: префаб Assets/Resources/Opponent с триггерами Think, React, Lose
         var prefab=Resources.Load<GameObject>("Opponent");
         if (prefab) enemy=Instantiate(prefab,new Vector3(3.5f,-3,10.5f),Quaternion.Euler(0,180,0)).GetComponentInChildren<Animator>();
+        else CreateOpponent();
+    }
+    void CreateOpponent() {
+        if (opponentRoot) Destroy(opponentRoot.gameObject);
+        opponentRoot=new GameObject("ProceduralOpponent").transform;
+        Color[] coats={
+            new Color(.16f,.12f,.1f), new Color(.18f,.22f,.24f),
+            new Color(.34f,.19f,.1f), new Color(.2f,.08f,.18f),
+            new Color(.08f,.07f,.09f)
+        };
+        Color coat=coats[endless ? victories%coats.Length : Mathf.Min(victories,coats.Length-1)];
+        Color hood=Color.Lerp(coat,Color.black,.35f);
+        Prim(PrimitiveType.Capsule,new Vector3(3.5f,.55f,10f),new Vector3(1.65f,1.35f,1.0f),coat,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.0f,10f),new Vector3(1.05f,1.2f,.95f),hood,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(3.5f,1.95f,9.53f),new Vector3(.66f,.5f,.12f),new Color(.23f,.18f,.15f),opponentRoot);
+        Color eye=new Color(.9f,.55f,.2f);
+        Prim(PrimitiveType.Cube,new Vector3(3.28f,2.04f,9.405f),new Vector3(.13f,.045f,.025f),eye,opponentRoot);
+        Prim(PrimitiveType.Cube,new Vector3(3.72f,2.04f,9.405f),new Vector3(.13f,.045f,.025f),eye,opponentRoot);
+        var left=Prim(PrimitiveType.Capsule,new Vector3(2.55f,.15f,9.05f),new Vector3(.38f,1.15f,.38f),coat,opponentRoot);
+        var right=Prim(PrimitiveType.Capsule,new Vector3(4.45f,.15f,9.05f),new Vector3(.38f,1.15f,.38f),coat,opponentRoot);
+        left.localRotation=Quaternion.Euler(0,0,-13); right.localRotation=Quaternion.Euler(0,0,13);
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,1.08f,9.47f),new Vector3(.42f,.08f,.08f),eye,opponentRoot);
     }
     void Anim(string n) { if (enemy) enemy.SetTrigger(n); }
 
@@ -111,6 +135,7 @@ public class Game : MonoBehaviour {
         float k=1-Mathf.Exp(-3*Time.deltaTime);
         cam.transform.position=Vector3.Lerp(cam.transform.position,camPos,k);
         look=Vector3.Lerp(look,camLook,k); cam.transform.LookAt(look);
+        if (opponentRoot) opponentRoot.localPosition=new Vector3(0,Mathf.Sin(Time.time*1.2f)*.025f,0);
         for (int i=0;i<2;i++) {
             if (i==playing) continue;
             var c=cards[i]; bool up=card==i;
@@ -127,7 +152,7 @@ public class Game : MonoBehaviour {
             c.localScale=Vector3.one*(t<.7f?1.4f:1.4f*(1-t)/.3f);
             yield return null;
         }
-        c.gameObject.SetActive(false); playing=-1; busy=false;
+        playing=-1; busy=false;
     }
     IEnumerator HammerFx() { yield return PlayCard(1); Redraw(); yield return Enemy(); }
 
@@ -162,7 +187,7 @@ public class Game : MonoBehaviour {
 
     void Hammer(int sq) {
         int k=-pos.B[sq]; card=-1;
-        var p=pos.Clone(); p.B[sq]=0; p.White=false; p.Ep=-1;
+        var p=pos.Clone(); p.RemovePieceAt(sq); p.White=false;
         if (k<1 || k>4 || p.InCheck(true)) { msg="Эту фигуру нельзя разбить"; Show(); return; }
         pos=p; extra=false; StartCoroutine(HammerFx());
     }
@@ -219,8 +244,8 @@ public class Game : MonoBehaviour {
             GUI.color=Color.white;
             GUI.Label(new Rect(0,Screen.height*.29f,Screen.width,Screen.height*.08f),"ПОСЛЕДНИЙ ХОД");
             float x=Screen.width*.12f, w=Screen.width*.76f;
-            if (GUI.Button(new Rect(x,Screen.height*.52f,w,Screen.height*.1f),"СЮЖЕТ")) { endless=false; menu=false; msg="Первый соперник ждёт вас"; }
-            if (GUI.Button(new Rect(x,Screen.height*.66f,w,Screen.height*.1f),"БЕСКОНЕЧНЫЙ РЕЖИМ")) { endless=true; victories=0; menu=false; msg="Выживайте как можно дольше"; }
+            if (GUI.Button(new Rect(x,Screen.height*.52f,w,Screen.height*.1f),"СЮЖЕТ")) { endless=false; menu=false; msg="Первый соперник ждёт вас"; if (!enemy) CreateOpponent(); }
+            if (GUI.Button(new Rect(x,Screen.height*.66f,w,Screen.height*.1f),"БЕСКОНЕЧНЫЙ РЕЖИМ")) { endless=true; victories=0; menu=false; msg="Выживайте как можно дольше"; if (!enemy) CreateOpponent(); }
             return;
         }
         if (pos.Result()!=null) {
@@ -232,11 +257,13 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.1f),won?"Побед: "+victories:pos.Result());
             float x=Screen.width*.1f, w=Screen.width*.8f;
             if (GUI.Button(new Rect(x,Screen.height*.6f,w,Screen.height*.1f),won?"СЛЕДУЮЩИЙ СОПЕРНИК":"ЕЩЁ ОДНА ПАРТИЯ")) {
-                pos=Pos.Start(); sel=card=-1; extra=false; busy=false; msg="Ваш ход";
+                pos=Pos.Start(); sel=card=-1; extra=false; busy=false; msg="Ваш ход"; engine="";
+                camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
                 foreach (var c in cards) c.gameObject.SetActive(true);
+                if (!enemy) CreateOpponent();
                 Redraw(); Show();
             }
-            if (GUI.Button(new Rect(x,Screen.height*.74f,w,Screen.height*.09f),"В ГЛАВНОЕ МЕНЮ")) { menu=true; victories=0; pos=Pos.Start(); }
+            if (GUI.Button(new Rect(x,Screen.height*.74f,w,Screen.height*.09f),"В ГЛАВНОЕ МЕНЮ")) { menu=true; victories=0; pos=Pos.Start(); sel=card=-1; extra=false; engine=""; if (!enemy) CreateOpponent(); Redraw(); Show(); }
             return;
         }
         if (!grain) {
@@ -246,6 +273,6 @@ public class Game : MonoBehaviour {
         }
         if (Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
-        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • ПОСЛЕДНИЙ ХОД")+"\nСОПЕРНИК: "+new[]{"Смотритель","Механик","Старый шахтёр","Карточный шулер","Хозяин клуба"}[Mathf.Min(victories,4)]+"\nПОБЕД: "+victories+"\n"+msg+"\n"+engine);
+        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • ПОСЛЕДНИЙ ХОД")+"\nСОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:Mathf.Min(victories,opponentNames.Length-1)]+"\nПОБЕД: "+victories+"\n"+msg+"\n"+engine);
     }
 }
