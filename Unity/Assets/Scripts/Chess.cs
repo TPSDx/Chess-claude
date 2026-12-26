@@ -66,6 +66,7 @@ public class Pos {
         return l;
     }
     void Add(List<Move> l,int from,int to) {
+        if (Math.Abs(B[to])==6) return; // Короля нельзя снимать с доски.
         bool promo = Math.Abs(B[from])==1 && (to<8 || to>55);
         for (int p=promo?5:0; p>=(promo?2:0); p--) {
             var m=new Move(from,to,p);
