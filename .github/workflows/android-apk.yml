@@ -1,0 +1,60 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build CHESS ROGUE APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Unity license secret
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ]; then
+            echo "::error::Missing UNITY_LICENSE secret. Activate Unity Personal and add the license XML in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Download Unity project base
+        run: |
+          curl -fL "https://github.com/TPSDx/CHESS-ROGUE/releases/download/Chess/CHESS_ROGUE_Unity_v6_full.zip" -o unity-base.zip
+          unzip -q unity-base.zip
+          test -d ChessRogue_Unity_Project/Assets
+          test -d ChessRogue_Unity_Project/Packages
+          test -d ChessRogue_Unity_Project/ProjectSettings
+
+      - name: Install Claude prototype scripts
+        run: |
+          PROJECT="ChessRogue_Unity_Project"
+          rm -rf "$PROJECT/Assets/_Project/Scripts" "$PROJECT/Assets/_Project/Scenes"
+          mkdir -p "$PROJECT/Assets/Scripts" "$PROJECT/Assets/Editor"
+          cp Unity/Assets/Scripts/*.cs "$PROJECT/Assets/Scripts/"
+          cp Unity/Assets/Editor/*.cs "$PROJECT/Assets/Editor/"
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: ChessRogue_Unity_Project
+          targetPlatform: Android
+          buildMethod: ChessRogueBuild.BuildAndroid
+          allowDirtyBuild: true
+          versioning: None
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chess-rogue-android-apk
+          path: ChessRogue_Unity_Project/build/*.apk
+          if-no-files-found: warn
+          retention-days: 14
