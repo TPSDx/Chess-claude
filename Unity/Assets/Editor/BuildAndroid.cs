@@ -22,6 +22,8 @@ public static class ChessRogueBuild
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         const string scenePath = "Assets/Scenes/Bootstrap.unity";
+        var gameObject = new GameObject("Game");
+        gameObject.AddComponent<Game>();
         EditorSceneManager.SaveScene(scene, scenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
 
