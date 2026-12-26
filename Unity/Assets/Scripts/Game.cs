@@ -1,0 +1,230 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class Game : MonoBehaviour {
+    const int Depth = 3; // сложность ИИ
+    Pos pos = Pos.Start();
+    readonly Transform[] pieces = new Transform[64], tiles = new Transform[64], cards = new Transform[2];
+    readonly Dictionary<Color,Material> mats = new();
+    int sel=-1, card=-1; bool busy, extra; string msg="Ваш ход";
+    Camera cam;
+
+    [RuntimeInitializeOnLoadMethod] static void Boot() => new GameObject("Game").AddComponent<Game>();
+
+    static Vector3 At(int i) => new Vector3(i%8,0,i/8);
+    static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.12f,.06f,.05f) : new Color(.5f,.36f,.3f);
+
+    void Paint(Transform t, Color c) {
+        var r=t.GetComponent<Renderer>();
+        if (!mats.TryGetValue(c,out var m)) mats[c]=m=new Material(r.sharedMaterial){color=c};
+        r.sharedMaterial=m;
+    }
+    Transform Prim(PrimitiveType type, Vector3 p, Vector3 s, Color c, Transform parent=null) {
+        var t=GameObject.CreatePrimitive(type).transform;
+        t.SetParent(parent,false); t.localPosition=p; t.localScale=s; Paint(t,c);
+        return t;
+    }
+
+    void Start() {
+        Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.Portrait;
+        Debug.Log("perft(3)="+pos.Perft(3)+" (ожидается 8902)");
+        cam = Camera.main ? Camera.main : new GameObject("Cam").AddComponent<Camera>();
+        cam.transform.position=new Vector3(3.5f,8,-13);
+        cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=Color.black;
+        cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
+        foreach (var l in FindObjectsOfType<Light>()) l.enabled=false;
+        RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight=new Color(.2f,.1f,.1f);
+        var lamp=new GameObject("Lamp").AddComponent<Light>();
+        lamp.type=LightType.Point; lamp.range=30; lamp.intensity=50; lamp.color=new Color(1,.72f,.55f);
+        lamp.shadows=LightShadows.Soft; lamp.transform.position=new Vector3(3.5f,6,3.5f);
+
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,-.4f,3.5f),new Vector3(11,.5f,11),new Color(.18f,.07f,.05f));
+        for (int i=0;i<64;i++) tiles[i]=Prim(PrimitiveType.Cube,At(i)+Vector3.down*.1f,new Vector3(1,.2f,1),TileColor(i));
+        Scenery();
+        var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        string[] names={"ДВОЙНОЙ\nХОД","МОЛОТОК"};
+        for (int i=0;i<2;i++) {
+            var c=cards[i]=new GameObject("Card").transform; c.SetParent(cam.transform,false);
+            c.localPosition=new Vector3(i*1.5f-.75f,-3.2f,5);
+            Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(1.3f,1.8f,.02f),new Color(.35f,.05f,.06f),c);
+            var t=new GameObject("Text").AddComponent<TextMesh>(); t.transform.SetParent(c,false);
+            t.transform.localPosition=new Vector3(0,0,-.05f);
+            t.font=font; t.GetComponent<Renderer>().sharedMaterial=font.material;
+            t.text=names[i]; t.anchor=TextAnchor.MiddleCenter; t.alignment=TextAlignment.Center;
+            t.fontSize=48; t.characterSize=.04f;
+        }
+        Redraw();
+    }
+
+    readonly Mesh[] meshes=new Mesh[7];
+    Vector3 camPos=new(3.5f,11,-5), camLook=new(3.5f,0,3), look=new(3.5f,2,9);
+    Animator enemy; Stockfish fish; Texture2D grain; int playing=-1; string engine="";
+
+    void Scenery() {
+        fish=new Stockfish();
+        var wood=new Texture2D(128,128);
+        for (int x=0;x<128;x++) for (int y=0;y<128;y++) wood.SetPixel(x,y,Color.white*(.5f+Mathf.PerlinNoise(x*.15f,y*.01f)*.8f));
+        wood.Apply(); mats[new Color(.18f,.07f,.05f)].mainTexture=wood;
+        var dark=new Color(.07f,.04f,.035f); var wall=new Color(.13f,.09f,.08f);
+        Prim(PrimitiveType.Cube,new(3.5f,-.12f,3.5f),new(8.8f,.2f,8.8f),dark); // рамка доски
+        foreach (float z in new[]{-6f,12f}) { // кресла
+            Prim(PrimitiveType.Cube,new(3.5f,-2,z),new(4,.5f,2.5f),dark);
+            Prim(PrimitiveType.Cube,new(3.5f,0,z<0?z-1:z+1),new(4,5,.4f),dark);
+        }
+        foreach (float x in new[]{-1.5f,8.5f}) foreach (float z in new[]{-1.5f,8.5f}) Prim(PrimitiveType.Cylinder,new(x,-3,z),new(.7f,2.4f,.7f),dark);
+        Prim(PrimitiveType.Cube,new(3.5f,3,16),new(30,22,.5f),wall);
+        foreach (float x in new[]{-7f,14f}) Prim(PrimitiveType.Cube,new(x,3,6),new(.5f,22,22),wall);
+        Prim(PrimitiveType.Cylinder,new(3.5f,8,3.5f),new(2,.25f,2),dark); // абажур
+        for (int i=0;i<4;i++) { // провода
+            var l=new GameObject("Wire").AddComponent<LineRenderer>();
+            l.sharedMaterial=mats[dark]; l.widthMultiplier=.08f; l.positionCount=20;
+            for (int j=0;j<20;j++) l.SetPosition(j,new Vector3(-7+j*1.1f,7-i*.7f-Mathf.Sin(j*Mathf.PI/19)*(1+i*.4f),15.5f));
+        }
+        RenderSettings.fog=true; RenderSettings.fogMode=FogMode.Linear; RenderSettings.fogColor=Color.black;
+        RenderSettings.fogStartDistance=16; RenderSettings.fogEndDistance=36;
+        // Модель противника: префаб Assets/Resources/Opponent с триггерами Think, React, Lose
+        var prefab=Resources.Load<GameObject>("Opponent");
+        if (prefab) enemy=Instantiate(prefab,new Vector3(3.5f,-3,10.5f),Quaternion.Euler(0,180,0)).GetComponentInChildren<Animator>();
+    }
+    void Anim(string n) { if (enemy) enemy.SetTrigger(n); }
+
+    void Redraw() {
+        for (int i=0;i<64;i++) {
+            if (pieces[i]) Destroy(pieces[i].gameObject);
+            pieces[i]=null;
+            int k=Mathf.Abs(pos.B[i]); if (k==0) continue;
+            var c=pos.B[i]>0 ? new Color(.72f,.6f,.46f) : new Color(.09f,.05f,.04f);
+            var root=pieces[i]=new GameObject("Piece").transform; root.position=At(i);
+            var body=new GameObject("Mesh",typeof(MeshFilter),typeof(MeshRenderer)).transform; body.SetParent(root,false);
+            body.GetComponent<MeshFilter>().sharedMesh=meshes[k]??=Pieces.Make(k);
+            body.GetComponent<Renderer>().sharedMaterial=tiles[0].GetComponent<Renderer>().sharedMaterial; Paint(body,c);
+            if (k==2 && pos.B[i]<0) root.rotation=Quaternion.Euler(0,180,0);
+            if (k==4) for (int j=0;j<4;j++) { var q=Quaternion.Euler(0,j*90+45,0); Prim(PrimitiveType.Cube,q*new Vector3(0,.9f,.22f),new(.14f,.14f,.09f),c,root).localRotation=q; }
+            if (k==6) { Prim(PrimitiveType.Cube,new(0,1.46f,0),new(.08f,.3f,.08f),c,root); Prim(PrimitiveType.Cube,new(0,1.48f,0),new(.24f,.08f,.08f),c,root); }
+            var box=root.gameObject.AddComponent<BoxCollider>(); box.center=new(0,.6f,0); box.size=new(.7f,1.2f,.7f);
+        }
+    }
+
+    void LateUpdate() {
+        float k=1-Mathf.Exp(-3*Time.deltaTime);
+        cam.transform.position=Vector3.Lerp(cam.transform.position,camPos,k);
+        look=Vector3.Lerp(look,camLook,k); cam.transform.LookAt(look);
+        for (int i=0;i<2;i++) {
+            if (i==playing) continue;
+            var c=cards[i]; bool up=card==i;
+            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.3f-.65f,up?-2.4f:-3.3f,up?4.6f:5),k*3);
+            c.localRotation=Quaternion.Slerp(c.localRotation,Quaternion.Euler(0,0,up?0:7-14*i),k*3);
+            c.localScale=Vector3.Lerp(c.localScale,Vector3.one*(up?1.25f:1),k*3);
+        }
+    }
+    IEnumerator PlayCard(int i) {
+        busy=true; playing=i; var c=cards[i];
+        for (float t=0;t<1;t+=Time.deltaTime*1.3f) {
+            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(0,0,4),t);
+            c.localRotation=Quaternion.Euler(0,Mathf.SmoothStep(0,360,t),0);
+            c.localScale=Vector3.one*(t<.7f?1.4f:1.4f*(1-t)/.3f);
+            yield return null;
+        }
+        c.gameObject.SetActive(false); playing=-1; busy=false;
+    }
+    IEnumerator HammerFx() { yield return PlayCard(1); Redraw(); yield return Enemy(); }
+
+    void Show() {
+        var l=pos.Legal();
+        for (int i=0;i<64;i++) Paint(tiles[i], i==sel || l.Exists(m=>m.From==sel&&m.To==i) ? new Color(.6f,.05f,.05f) : TileColor(i));
+    }
+
+    void Update() {
+        if (busy || !Input.GetMouseButtonDown(0)) return;
+        if (pos.Result()!=null) { // новая партия по тапу
+            pos=Pos.Start(); sel=card=-1; extra=false; msg="Ваш ход";
+            foreach (var c in cards) c.gameObject.SetActive(true);
+            Redraw(); Show(); return;
+        }
+        if (!Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hit)) return;
+        for (int i=0;i<2;i++) if (hit.transform.parent==cards[i]) { TapCard(i); return; }
+        int x=Mathf.RoundToInt(hit.point.x), z=Mathf.RoundToInt(hit.point.z);
+        if (x<0||x>7||z<0||z>7) return;
+        int sq=z*8+x;
+        if (card==1) { Hammer(sq); return; }
+        var moves=pos.Legal(); int j=moves.FindIndex(m=>m.From==sel&&m.To==sq);
+        if (j>=0) StartCoroutine(Turn(moves[j]));
+        else { card=-1; sel=pos.B[sq]>0?sq:-1; Show(); }
+    }
+
+    // первый тап поднимает карту, второй разыгрывает
+    void TapCard(int i) {
+        sel=-1;
+        if (card!=i) {
+            card=i;
+            msg = i==0 ? "Два хода подряд, шах прерывает серию. Нажмите ещё раз"
+                       : "Выберите фигуру врага (не король и не ферзь). Тратит ход";
+        } else {
+            if (i==0) { extra=true; StartCoroutine(PlayCard(0)); }
+            card=-1; msg="Ваш ход";
+        }
+        Show();
+    }
+
+    void Hammer(int sq) {
+        int k=-pos.B[sq]; card=-1;
+        var p=pos.Clone(); p.B[sq]=0; p.White=false; p.Ep=-1;
+        if (k<1 || k>4 || p.InCheck(true)) { msg="Эту фигуру нельзя разбить"; Show(); return; }
+        pos=p; extra=false; StartCoroutine(HammerFx());
+    }
+
+    IEnumerator Slide(Move m) {
+        busy=true;
+        var a=pieces[m.From]; var victim=pieces[m.To];
+        for (float t=0;t<1;t+=Time.deltaTime*3) {
+            a.position=Vector3.Lerp(At(m.From),At(m.To),Mathf.SmoothStep(0,1,t))+Vector3.up*Mathf.Sin(t*Mathf.PI)*.6f;
+            if (victim) victim.localScale=Vector3.one*(1-t);
+            yield return null;
+        }
+        pos=pos.Make(m); sel=card=-1; Redraw(); Show();
+    }
+
+    IEnumerator Turn(Move m) {
+        yield return Slide(m); Anim("React");
+        if (extra) {
+            extra=false;
+            if (!pos.InCheck(false)) {
+                pos.White=true; pos.Ep=-1;
+                if (pos.Legal().Count>0) { msg="Второй ход"; busy=false; yield break; }
+                pos.White=false;
+            }
+        }
+        yield return Enemy();
+    }
+
+    IEnumerator Enemy() {
+        busy=true;
+        if (pos.Result()==null) {
+            msg="Соперник думает…"; Anim("Think");
+            if (enemy) { camPos=new(3.5f,6,1); camLook=new(3.5f,2.5f,10.5f); }
+            yield return new WaitForSeconds(.8f);
+            Move? best=null;
+            yield return fish.Think(pos,m=>best=m);
+            engine=best.HasValue ? "ИИ: Stockfish" : "ИИ: запасной minimax ("+fish.Error+")";
+            camPos=new(3.5f,11,-5); camLook=new(3.5f,0,3);
+            yield return Slide(best ?? pos.Best(Depth));
+        }
+        msg=pos.Result() ?? (pos.InCheck(true) ? "Шах!" : "Ваш ход");
+        if (msg.Contains("Победа")) Anim("Lose");
+        Show(); busy=false;
+    }
+
+    void OnGUI() {
+        if (!grain) {
+            grain=new Texture2D(128,256); grain.wrapMode=TextureWrapMode.Repeat;
+            for (int x=0;x<128;x++) for (int y=0;y<256;y++) grain.SetPixel(x,y,new Color(0,0,0,(y%3==0?.18f:0)+Random.value*.12f));
+            grain.Apply();
+        }
+        if (Event.current.type==EventType.Repaint)
+            GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
+        GUI.skin.label.fontSize=Screen.width/24; GUI.skin.label.alignment=TextAnchor.UpperCenter;
+        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),msg+"\n"+engine);
+    }
+}
