@@ -7,7 +7,7 @@ public class Game : MonoBehaviour {
     Pos pos = Pos.Start();
     readonly Transform[] pieces = new Transform[64], tiles = new Transform[64], cards = new Transform[2];
     readonly Dictionary<Color,Material> mats = new();
-    int sel=-1, card=-1; bool busy, extra; string msg="Ваш ход";
+    int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories; string msg="Ваш ход";
     Camera cam;
 
     [RuntimeInitializeOnLoadMethod] static void Boot() => new GameObject("Game").AddComponent<Game>();
@@ -137,12 +137,8 @@ public class Game : MonoBehaviour {
     }
 
     void Update() {
-        if (busy || !Input.GetMouseButtonDown(0)) return;
-        if (pos.Result()!=null) { // новая партия по тапу
-            pos=Pos.Start(); sel=card=-1; extra=false; msg="Ваш ход";
-            foreach (var c in cards) c.gameObject.SetActive(true);
-            Redraw(); Show(); return;
-        }
+        if (menu || busy || !Input.GetMouseButtonDown(0)) return;
+        if (pos.Result()!=null) return;
         if (!Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hit)) return;
         for (int i=0;i<2;i++) if (hit.transform.parent==cards[i]) { TapCard(i); return; }
         int x=Mathf.RoundToInt(hit.point.x), z=Mathf.RoundToInt(hit.point.z);
@@ -157,14 +153,10 @@ public class Game : MonoBehaviour {
     // первый тап поднимает карту, второй разыгрывает
     void TapCard(int i) {
         sel=-1;
-        if (card!=i) {
-            card=i;
-            msg = i==0 ? "Два хода подряд, шах прерывает серию. Нажмите ещё раз"
-                       : "Выберите фигуру врага (не король и не ферзь). Тратит ход";
-        } else {
-            if (i==0) { extra=true; StartCoroutine(PlayCard(0)); }
-            card=-1; msg="Ваш ход";
-        }
+        if (card==i) { card=-1; msg="Ваш ход"; return; }
+        card=i;
+        if (i==0) { extra=true; StartCoroutine(PlayCard(0)); card=-1; msg="Двойной ход активирован"; }
+        else msg="Выберите вражескую фигуру (кроме короля и ферзя)";
         Show();
     }
 
@@ -212,11 +204,41 @@ public class Game : MonoBehaviour {
             yield return Slide(best ?? pos.Best(Depth));
         }
         msg=pos.Result() ?? (pos.InCheck(true) ? "Шах!" : "Ваш ход");
-        if (msg.Contains("Победа")) Anim("Lose");
+        if (msg.Contains("Победа")) { Anim("Lose"); victories++; }
         Show(); busy=false;
     }
 
     void OnGUI() {
+        GUI.skin.label.fontSize=Screen.width/24;
+        GUI.skin.label.alignment=TextAnchor.UpperCenter;
+        if (menu) {
+            GUI.color=new Color(.035f,.025f,.025f,.97f);
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+            GUI.color=new Color(.9f,.76f,.58f);
+            GUI.Label(new Rect(0,Screen.height*.16f,Screen.width,Screen.height*.12f),"CHESS ROGUE");
+            GUI.color=Color.white;
+            GUI.Label(new Rect(0,Screen.height*.29f,Screen.width,Screen.height*.08f),"ПОСЛЕДНИЙ ХОД");
+            float x=Screen.width*.12f, w=Screen.width*.76f;
+            if (GUI.Button(new Rect(x,Screen.height*.52f,w,Screen.height*.1f),"СЮЖЕТ")) { endless=false; menu=false; msg="Первый соперник ждёт вас"; }
+            if (GUI.Button(new Rect(x,Screen.height*.66f,w,Screen.height*.1f),"БЕСКОНЕЧНЫЙ РЕЖИМ")) { endless=true; victories=0; menu=false; msg="Выживайте как можно дольше"; }
+            return;
+        }
+        if (pos.Result()!=null) {
+            GUI.color=new Color(.03f,.02f,.02f,.96f);
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            bool won=pos.Result().Contains("Победа");
+            GUI.Label(new Rect(0,Screen.height*.3f,Screen.width,Screen.height*.1f),won?"ПОБЕДА":"ПАРТИЯ ОКОНЧЕНА");
+            GUI.Label(new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.1f),won?"Побед: "+victories:pos.Result());
+            float x=Screen.width*.1f, w=Screen.width*.8f;
+            if (GUI.Button(new Rect(x,Screen.height*.6f,w,Screen.height*.1f),won?"СЛЕДУЮЩИЙ СОПЕРНИК":"ЕЩЁ ОДНА ПАРТИЯ")) {
+                pos=Pos.Start(); sel=card=-1; extra=false; busy=false; msg="Ваш ход";
+                foreach (var c in cards) c.gameObject.SetActive(true);
+                Redraw(); Show();
+            }
+            if (GUI.Button(new Rect(x,Screen.height*.74f,w,Screen.height*.09f),"В ГЛАВНОЕ МЕНЮ")) { menu=true; victories=0; pos=Pos.Start(); }
+            return;
+        }
         if (!grain) {
             grain=new Texture2D(128,256); grain.wrapMode=TextureWrapMode.Repeat;
             for (int x=0;x<128;x++) for (int y=0;y<256;y++) grain.SetPixel(x,y,new Color(0,0,0,(y%3==0?.18f:0)+Random.value*.12f));
@@ -224,7 +246,6 @@ public class Game : MonoBehaviour {
         }
         if (Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
-        GUI.skin.label.fontSize=Screen.width/24; GUI.skin.label.alignment=TextAnchor.UpperCenter;
-        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),msg+"\n"+engine);
+        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • ПОСЛЕДНИЙ ХОД")+"\nПОБЕД: "+victories+"\n"+msg+"\n"+engine);
     }
 }
