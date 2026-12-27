@@ -31,7 +31,8 @@ public class Game : MonoBehaviour {
     static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.035f,.025f,.09f) : new Color(.12f,.07f,.22f);
 
     static Shader GameShader() {
-        return Shader.Find("ChessRogue/ArcaneLit")
+        return Resources.Load<Shader>("ArcaneLit")
+            ?? Shader.Find("ChessRogue/ArcaneLit")
             ?? Shader.Find("Universal Render Pipeline/Lit")
             ?? Shader.Find("Standard")
             ?? Shader.Find("Unlit/Color")
@@ -65,6 +66,9 @@ public class Game : MonoBehaviour {
 
     void Start() {
         Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.LandscapeLeft;
+        AudioListener.volume=PlayerPrefs.GetFloat("CHESS_ROGUE_VOLUME",1f);
+        int savedQuality=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_QUALITY",QualitySettings.GetQualityLevel()),0,QualitySettings.names.Length-1);
+        QualitySettings.SetQualityLevel(savedQuality,true);
         long perft3=pos.Perft(3);
         Debug.Log("perft(3)="+perft3+" (ожидается 8902)");
         if (perft3!=8902) Debug.LogError("Chess move generator Perft(3) mismatch: "+perft3);
@@ -288,7 +292,7 @@ public class Game : MonoBehaviour {
             BuildDoor(new Vector3(10.2f,1.15f,16f),3.1f,4.1f,new Color(.43f,.22f,.55f),"ENDLESS",false);
         } else {
             for(int i=0;i<StoryRoomCount;i++) {
-                float x=.15f+i*3.65f;
+                float x=3.8f+i*3.1f;
                 BuildDoor(new Vector3(x,1.15f,15.5f),2.65f,4.0f,i==0?new Color(.2f,.48f,.56f):new Color(.08f,.075f,.1f),"ROOM "+(i+1),i>0);
             }
         }
