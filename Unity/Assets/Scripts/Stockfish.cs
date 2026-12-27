@@ -96,9 +96,9 @@ public class Stockfish
                 input.WriteLine("position fen " + fen);
                 input.WriteLine("go movetime 850");
 
-                float end = Time.realtimeSinceStartup + 7f;
+                Stopwatch searchWatch = Stopwatch.StartNew();
                 bool receivedBestMove = false;
-                while (Time.realtimeSinceStartup < end)
+                while (searchWatch.ElapsedMilliseconds < 7000)
                 {
                     string line = ReadLine(output, 2500);
                     if (line == null) break;
@@ -140,8 +140,8 @@ public class Stockfish
 
     static void ReadUntil(StreamReader reader, string expected, int timeoutMs)
     {
-        float deadline = Time.realtimeSinceStartup + timeoutMs / 1000f;
-        while (Time.realtimeSinceStartup < deadline)
+        Stopwatch watch = Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds < timeoutMs)
         {
             string line = ReadLine(reader, timeoutMs);
             if (line == null) break;
