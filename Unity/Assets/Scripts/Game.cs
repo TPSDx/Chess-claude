@@ -182,6 +182,13 @@ public class Game : MonoBehaviour {
         woodMaterial.mainTexture=wood;
         var dark=new Color(.07f,.04f,.035f); var wall=new Color(.13f,.09f,.08f);
         Prim(PrimitiveType.Cube,new(3.5f,-.12f,3.5f),new(8.8f,.2f,8.8f),dark); // рамка доски
+        Color brass=new Color(.62f,.39f,.16f);
+        foreach(float z in new[]{-.48f,7.48f})
+            Prim(PrimitiveType.Cube,new(3.5f,-.005f,z),new(8.15f,.055f,.075f),brass);
+        foreach(float x in new[]{-.48f,7.48f})
+            Prim(PrimitiveType.Cube,new(x,-.005f,3.5f),new(.075f,.055f,8.15f),brass);
+        foreach(float x in new[]{-.48f,7.48f}) foreach(float z in new[]{-.48f,7.48f})
+            Prim(PrimitiveType.Sphere,new(x,.045f,z),new(.13f,.08f,.13f),new Color(.85f,.62f,.27f));
         foreach (float z in new[]{-6f,12f}) { // кресла
             Prim(PrimitiveType.Cube,new(3.5f,-2,z),new(4,.5f,2.5f),dark);
             Prim(PrimitiveType.Cube,new(3.5f,0,z<0?z-1:z+1),new(4,5,.4f),dark);
@@ -214,7 +221,30 @@ public class Game : MonoBehaviour {
         Color skin=new Color(.63f,.39f,.27f);
         Color hair=hairs[bossStyle];
         // Сидящий человек за столом: корпус, воротник, голова и отдельные черты лица.
+        // Layered, articulated costume details for a more readable 3D boss silhouette.
         Prim(PrimitiveType.Cube,new Vector3(3.5f,.82f,10.2f),new Vector3(1.45f,1.55f,.72f),coat,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(2.91f,1.42f,10.15f),new Vector3(.62f,.48f,.62f),coat,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(4.09f,1.42f,10.15f),new Vector3(.62f,.48f,.62f),coat,opponentRoot);
+        for(int side=-1;side<=1;side+=2) {
+            float sx=3.5f+side*.72f;
+            var upper=Prim(PrimitiveType.Capsule,new Vector3(sx,1.05f,9.82f),new Vector3(.24f,.58f,.25f),coat,opponentRoot);
+            upper.localRotation=Quaternion.Euler(0,0,side*18);
+            var fore=Prim(PrimitiveType.Capsule,new Vector3(3.5f+side*.78f,.58f,9.48f),new Vector3(.19f,.48f,.2f),coat,opponentRoot);
+            fore.localRotation=Quaternion.Euler(0,0,-side*12);
+            Prim(PrimitiveType.Cylinder,new Vector3(3.5f+side*.78f,.28f,9.43f),new Vector3(.22f,.09f,.22f),trim,opponentRoot);
+            Prim(PrimitiveType.Sphere,new Vector3(3.5f+side*.78f,.18f,9.35f),new Vector3(.22f,.13f,.24f),skin,opponentRoot);
+            for(int finger=0;finger<3;finger++)
+                Prim(PrimitiveType.Capsule,new Vector3(3.5f+side*.78f+(finger-1)*.105f,.08f,9.2f),new Vector3(.045f,.12f,.045f),skin,opponentRoot);
+            var shoulderTrim=Prim(PrimitiveType.Cube,new Vector3(sx,1.53f,9.86f),new Vector3(.42f,.075f,.48f),trim,opponentRoot);
+            shoulderTrim.localRotation=Quaternion.Euler(0,0,side*12);
+        }
+        var leftLapel=Prim(PrimitiveType.Cube,new Vector3(3.22f,1.18f,9.79f),new Vector3(.16f,.78f,.055f),trim,opponentRoot);
+        leftLapel.localRotation=Quaternion.Euler(0,0,-12);
+        var rightLapel=Prim(PrimitiveType.Cube,new Vector3(3.78f,1.18f,9.79f),new Vector3(.16f,.78f,.055f),trim,opponentRoot);
+        rightLapel.localRotation=Quaternion.Euler(0,0,12);
+        Prim(PrimitiveType.Sphere,new Vector3(3.5f,1.12f,9.73f),new Vector3(.17f,.2f,.07f),new Color(.18f,.72f,1f),opponentRoot);
+        for(int button=0;button<3;button++)
+            Prim(PrimitiveType.Sphere,new Vector3(3.5f,.78f-button*.22f,9.79f),new Vector3(.045f,.045f,.035f),trim,opponentRoot);
         Prim(PrimitiveType.Capsule,new Vector3(3.5f,1.76f,10.13f),new Vector3(.27f,.34f,.27f),skin,opponentRoot);
         Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.27f,10.04f),new Vector3(.78f,.92f,.64f),skin,opponentRoot);
         Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.73f,10.1f),new Vector3(.82f,.52f,.67f),hair,opponentRoot);
