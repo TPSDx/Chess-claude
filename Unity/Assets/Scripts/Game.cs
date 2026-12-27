@@ -150,17 +150,12 @@ public class Game : MonoBehaviour {
         }
         RenderSettings.fog=true; RenderSettings.fogMode=FogMode.Linear; RenderSettings.fogColor=Color.black;
         RenderSettings.fogStartDistance=16; RenderSettings.fogEndDistance=36;
-        // Модель противника: префаб Assets/Resources/Opponent с триггерами Think, React, Lose
-        var prefab=Resources.Load<GameObject>("Opponent");
-        if (prefab) {
-            var instance=Instantiate(prefab,new Vector3(3.5f,-1.2f,10.5f),Quaternion.Euler(0,180,0));
-            instance.transform.SetParent(gameWorld,false);
-            enemy=instance.GetComponentInChildren<Animator>();
-        }
-        else CreateOpponent();
+        // Main opponent is built procedurally so the Windows build never depends on a missing prefab.
+        CreateOpponent();
     }
     void CreateOpponent() {
         if (opponentRoot) Destroy(opponentRoot.gameObject);
+        enemy=null;
         opponentRoot=new GameObject("ProceduralHumanBoss").transform;
         opponentRoot.SetParent(gameWorld,false);
         Color coat=endless?new Color(.1f,.12f,.19f):new Color(.16f,.055f,.12f);
