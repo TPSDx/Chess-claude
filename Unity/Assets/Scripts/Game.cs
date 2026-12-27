@@ -521,7 +521,11 @@ public class Game : MonoBehaviour {
         if (card>=0 && hand[card]==3) {
             if (sel<0 && pos.B[sq]>0) { sel=sq; msg="Выберите пустую клетку для телепорта"; Show(); return; }
             if (sel>=0 && pos.B[sq]==0) {
-                pos.B[sq]=pos.B[sel]; pos.B[sel]=0; ConsumeCard(card);
+                if(Math.Abs(pos.B[sel])==6) { msg="Короля нельзя перемещать картой"; return; }
+                var moved=pos.Clone();
+                moved.B[sq]=moved.B[sel]; moved.B[sel]=0; moved.White=false;
+                if(moved.InCheck(true)) { msg="Нельзя оставлять своего короля под шахом"; return; }
+                pos=moved; ConsumeCard(card);
                 sel=-1; Redraw(); Show(); StartCoroutine(Enemy()); return;
             }
         }
@@ -631,8 +635,8 @@ public class Game : MonoBehaviour {
             if (enemy) { camPos=new(3.5f,6,1); camLook=new(3.5f,2.5f,10.5f); }
             yield return new WaitForSeconds(.8f);
             Move? best=null;
-            yield return fish.Think(pos,m=>best=m);
-            engine=best.HasValue ? "ИИ: Stockfish" : "ИИ: запасной minimax ("+fish.Error+")";
+            yield return fish.Think(pos,hand,m=>best=m);
+            engine=best.HasValue ? "ИИ: Stockfish 19 • учёт карт" : "ИИ: резервный minimax ("+fish.Error+")";
             camPos=new(3.5f,11,-5); camLook=new(3.5f,0,3);
             Move chosen=best ?? pos.Best(Depth);
             if(shieldNext && chosen.To==shieldSquare) {
