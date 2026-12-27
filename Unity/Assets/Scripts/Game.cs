@@ -763,81 +763,118 @@ public class Game : MonoBehaviour {
         for(int i=0;i<cards.Length;i++) cSetActive(i);
     }
 
+    GUIStyle Hud(int size, FontStyle weight, TextAnchor align, Color color) {
+        float scale=Mathf.Clamp(Mathf.Min(Screen.width/1600f,Screen.height/900f),.8f,1.4f);
+        return new GUIStyle(GUI.skin.label) { font=Resources.GetBuiltinResource<Font>("Arial.ttf"),
+            fontSize=Mathf.RoundToInt(size*scale), fontStyle=weight, alignment=align, wordWrap=true,
+            normal={textColor=color} };
+    }
+
+    Color CardTint(int type) {
+        Color[] palette={new Color(.12f,.48f,.55f),new Color(.68f,.25f,.16f),new Color(.3f,.36f,.7f),
+            new Color(.48f,.28f,.68f),new Color(.25f,.55f,.36f),new Color(.25f,.48f,.66f),
+            new Color(.76f,.36f,.12f),new Color(.67f,.48f,.2f)};
+        return palette[Mathf.Clamp(type,0,palette.Length-1)];
+    }
+
+    void DrawCard(int slot, Rect r) {
+        int type=hand[slot]; Color tint=CardTint(type);
+        GUI.color=new Color(.008f,.006f,.018f,.96f);
+        GUI.DrawTexture(new Rect(r.x+5,r.y+7,r.width,r.height),uiPanelTexture);
+        GUI.color=new Color(.035f,.025f,.06f,1f); GUI.DrawTexture(r,uiButtonTexture);
+        GUI.color=tint; GUI.DrawTexture(new Rect(r.x,r.y,r.width,6),uiAccentTexture);
+        GUI.color=selectedCardColor(slot);
+        GUI.DrawTexture(new Rect(r.x-2,r.y-2,r.width+4,3),uiAccentTexture);
+        GUI.color=Color.white;
+        string[] symbols={"Ⅱ","✦","❄","↗","♟","◇","⚡","♛"};
+        GUI.Label(new Rect(r.x+8,r.y+13,r.width-16,48),symbols[type],
+            Hud(34,FontStyle.Bold,TextAnchor.MiddleCenter,Color.Lerp(Color.white,tint,.3f)));
+        GUI.Label(new Rect(r.x+9,r.y+63,r.width-18,45),CardNames[type].Replace("\\n"," "),
+            Hud(16,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.95f,.86f,.69f)));
+        GUI.Label(new Rect(r.x+13,r.y+112,r.width-26,r.height-145),CardDescription(type),
+            Hud(12,FontStyle.Normal,TextAnchor.UpperCenter,new Color(.77f,.77f,.83f)));
+        GUI.Label(new Rect(r.x+8,r.yMax-26,r.width-16,18),"КАРТА 0"+(slot+1),
+            Hud(10,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.5f,.72f,.76f)));
+        if(GUI.Button(r,GUIContent.none,GUIStyle.none)) { uiClickConsumed=true; TapCard(slot); }
+    }
+
+    Color selectedCardColor(int slot) => card==slot ? new Color(.4f,.95f,1f,.95f) : new Color(.28f,.25f,.34f,.7f);
+
+    void DrawGameOverlay() {
+        float s=Mathf.Clamp(Mathf.Min(Screen.width/1600f,Screen.height/900f),.72f,1.45f);
+        float m=24*s, header=88*s;
+        GUI.color=new Color(.012f,.009f,.024f,.9f);
+        GUI.DrawTexture(new Rect(m,m,Screen.width-2*m,header),uiPanelTexture);
+        GUI.color=new Color(.3f,.8f,.85f,1); GUI.DrawTexture(new Rect(m,m,5*s,header),uiAccentTexture);
+        GUI.color=Color.white;
+        GUI.Label(new Rect(m+22*s,m+8*s,420*s,38*s),"CHESS  /  ROGUE",
+            Hud(26,FontStyle.Bold,TextAnchor.MiddleLeft,new Color(.93f,.84f,.69f)));
+        GUI.Label(new Rect(m+23*s,m+48*s,520*s,25*s),
+            (endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА "+(currentRoom+1))+"     /     ПОБЕДЫ: "+victories,
+            Hud(13,FontStyle.Bold,TextAnchor.MiddleLeft,new Color(.58f,.8f,.82f)));
+        float rightW=Mathf.Min(520*s,Screen.width*.4f);
+        GUI.Label(new Rect(Screen.width-m-rightW,m+8*s,rightW,34*s),
+            opponentNames[endless?victories%opponentNames.Length:currentRoom].ToUpperInvariant(),
+            Hud(19,FontStyle.Bold,TextAnchor.MiddleRight,new Color(.9f,.75f,.56f)));
+        GUI.Label(new Rect(Screen.width-m-rightW,m+44*s,rightW,28*s),msg,
+            Hud(13,FontStyle.Normal,TextAnchor.MiddleRight,new Color(.76f,.76f,.82f)));
+
+        Rect hint=new Rect(m,m+header+12*s,Mathf.Min(350*s,Screen.width*.27f),75*s);
+        GUI.color=new Color(.012f,.009f,.024f,.82f); GUI.DrawTexture(hint,uiPanelTexture); GUI.color=Color.white;
+        GUI.Label(new Rect(hint.x+15*s,hint.y+8*s,hint.width-30*s,25*s),
+            pos.White?"ВАШ ХОД":"ХОД СОПЕРНИКА",
+            Hud(16,FontStyle.Bold,TextAnchor.MiddleLeft,pos.White?new Color(.4f,.84f,.9f):new Color(.9f,.58f,.42f)));
+        GUI.Label(new Rect(hint.x+15*s,hint.y+35*s,hint.width-30*s,32*s),
+            card>=0?"Выбрана карта: "+CardNames[hand[card]].Replace("\\n"," "):"Выберите фигуру на доске.",
+            Hud(11,FontStyle.Normal,TextAnchor.MiddleLeft,new Color(.76f,.76f,.82f)));
+
+        float gap=10*s, cardH=Mathf.Min(218*s,Screen.height*.25f);
+        float cardW=Mathf.Min(184*s,(Screen.width-2*m-gap*Mathf.Max(0,hand.Count-1))/Mathf.Max(1,hand.Count));
+        cardW=Mathf.Min(cardW,Screen.width*.19f);
+        float total=cardW*hand.Count+gap*Mathf.Max(0,hand.Count-1), x0=(Screen.width-total)*.5f;
+        float y=Screen.height-cardH-20*s;
+        GUI.color=new Color(.009f,.007f,.02f,.94f);
+        GUI.DrawTexture(new Rect(x0-14*s,y-34*s,total+28*s,cardH+48*s),uiPanelTexture);
+        GUI.color=Color.white;
+        GUI.Label(new Rect(x0,y-31*s,total,24*s),"ВАША РУКА   /   "+hand.Count+" ИЗ "+cards.Length,
+            Hud(12,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.67f,.78f,.82f)));
+        for(int i=0;i<hand.Count;i++) DrawCard(i,new Rect(x0+i*(cardW+gap),y+(card==i?-7*s:0),cardW,cardH));
+
+        if(GUI.Button(new Rect(m,Screen.height-62*s,130*s,42*s),"В МЕНЮ",menuButtonStyle)) {
+            CloseCards(); menu=true; menuPage=MenuPage.Main; gameWorld.gameObject.SetActive(false);
+            BuildMenuEnvironment(MenuPage.Main); camPos=new Vector3(5.5f,4.2f,-18f); camLook=new Vector3(5.5f,2.1f,13.5f);
+        }
+        GUI.Label(new Rect(Screen.width-m-320*s,Screen.height-58*s,320*s,28*s),
+            "ЛКМ — ХОД  •  КЛИК ПО КАРТЕ — ПРИМЕНИТЬ",
+            Hud(10,FontStyle.Bold,TextAnchor.MiddleRight,new Color(.58f,.6f,.67f)));
+    }
+
     void OnGUI() {
-        GUI.skin.label.fontSize=Screen.width/24;
-        GUI.skin.label.alignment=TextAnchor.UpperCenter;
-        if (menu) { DrawFrontEnd(); return; }
-        if (pos.Result()!=null) {
+        GUI.color=Color.white;
+        if(menu) { DrawFrontEnd(); return; }
+        if(pos.Result()!=null) {
+            GUI.color=new Color(.012f,.009f,.025f,.94f);
             GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),uiScreenTintTexture);
-            var panel=new Rect(Screen.width*.24f,Screen.height*.2f,Screen.width*.52f,Screen.height*.6f);
-            GUI.DrawTexture(panel,uiPanelTexture);
+            Rect panel=new Rect(Screen.width*.22f,Screen.height*.18f,Screen.width*.56f,Screen.height*.64f);
+            GUI.color=Color.white; GUI.DrawTexture(panel,uiPanelTexture);
             bool won=pos.Result().Contains("Победа");
-            GUI.Label(new Rect(panel.x+36,panel.y+45,panel.width-72,76),won?"ДУЭЛЬ ЗАВЕРШЕНА":"ПАРТИЯ ОКОНЧЕНА",menuTitleStyle);
-            bool storyComplete=won&&!endless&&PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>=StoryRoomCount;
-            string outcome=won
-                ? (endless?"Ты победил. Следующий соперник будет опаснее.":storyComplete?"Все четыре комнаты пройдены.":"Босс побеждён. Следующая дверь теперь открыта.")
-                : pos.Result()+"\nПопробуй изменить тактику и сыграть ещё раз.";
-            GUI.Label(new Rect(panel.x+40,panel.y+145,panel.width-80,95),outcome,menuSubStyle);
-            if(FrontButton(new Rect(panel.x+40,panel.y+285,panel.width-80,62),won&&!endless?"ВЕРНУТЬСЯ К ДВЕРЯМ":"СЫГРАТЬ ЕЩЁ РАЗ")) {
-                if(won&&!endless) {
-                    CloseCards();
-                    continueStory=true;
-                    menu=true;
-                    gameWorld.gameObject.SetActive(false);
-                    if(storyComplete) SetMenuPage(MenuPage.Main);
-                    else SetMenuPage(MenuPage.StoryRooms);
-                } else {
-                    StartMatch(endless,false,currentRoom);
-                }
+            GUI.Label(new Rect(panel.x+30,panel.y+38,panel.width-60,78),won?"ПОБЕДА":"ПАРТИЯ ОКОНЧЕНА",
+                Hud(38,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.93f,.82f,.66f)));
+            GUI.Label(new Rect(panel.x+50,panel.y+135,panel.width-100,90),
+                won?"Соперник повержен.":"Мат или пат. Попробуйте другую тактику.",
+                Hud(20,FontStyle.Normal,TextAnchor.MiddleCenter,new Color(.77f,.79f,.83f)));
+            bool complete=won&&!endless&&PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>=StoryRoomCount;
+            if(GUI.Button(new Rect(panel.x+panel.width*.18f,panel.y+panel.height*.62f,panel.width*.64f,58),
+                won&&!endless?"К СЛЕДУЮЩЕЙ КОМНАТЕ":"СЫГРАТЬ ЕЩЁ",menuButtonStyle)) {
+                if(won&&!endless) { CloseCards(); continueStory=true; menu=true; gameWorld.gameObject.SetActive(false); SetMenuPage(complete?MenuPage.Main:MenuPage.StoryRooms); }
+                else StartMatch(endless,false,currentRoom);
             }
-            if(FrontButton(new Rect(panel.x+40,panel.y+365,panel.width-80,58),"В ГЛАВНОЕ МЕНЮ")) {
-                CloseCards();
-                menu=true;
-                gameWorld.gameObject.SetActive(false);
-                SetMenuPage(MenuPage.Main);
+            if(GUI.Button(new Rect(panel.x+panel.width*.18f,panel.y+panel.height*.78f,panel.width*.64f,52),"ГЛАВНОЕ МЕНЮ",menuButtonStyle)) {
+                CloseCards(); menu=true; gameWorld.gameObject.SetActive(false); SetMenuPage(MenuPage.Main);
             }
             return;
         }
-        if (!grain) {
-            grain=new Texture2D(128,256); grain.wrapMode=TextureWrapMode.Repeat;
-            for (int x=0;x<128;x++) for (int y=0;y<256;y++) grain.SetPixel(x,y,new Color(0,0,0,(y%3==0?.18f:0)+Random.value*.12f));
-            grain.Apply();
-        }
-        if (Event.current.type==EventType.Repaint)
-            GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
-        string hudText=(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА I")+"\nСОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:0]+"   •   ПОБЕД: "+victories+"\n"+msg+"   "+engine;
-        GUI.Label(new Rect(20,18,Screen.width-40,120),hudText,menuSmallStyle);
-        float uiScale=Mathf.Clamp(Mathf.Min(Screen.width/1600f,Screen.height/900f),.85f,1.55f);
-        if(GUI.Button(new Rect(Screen.width-250*uiScale,Screen.height-88*uiScale,220*uiScale,62*uiScale),"КАРТЫ  ["+hand.Count+"]",menuButtonStyle)) {
-            cardsOpen=!cardsOpen; card=-1;
-            for(int i=0;i<cards.Length;i++) cSetActive(i);
-        }
-        if(cardsOpen) {
-            float gap=12*uiScale, cardW=Mathf.Min(190*uiScale,(Screen.width-80*uiScale-gap*4)/5f);
-            float total=cardW*hand.Count+gap*Mathf.Max(0,hand.Count-1);
-            float start=(Screen.width-total)*.5f;
-            float cardH=205*uiScale, y=Screen.height-cardH-24*uiScale;
-            GUI.DrawTexture(new Rect(start-18*uiScale,y-14*uiScale,total+36*uiScale,cardH+28*uiScale),uiPanelTexture);
-            for(int i=0;i<hand.Count;i++) {
-                int type=hand[i];
-                GUIStyle style=new GUIStyle(cardUiStyle);
-                style.normal.background=(card==i)?uiAccentTexture:uiButtonTexture;
-                string label=CardNames[type].Replace("\\n"," ")+"\n\n"+CardDescription(type);
-                if(GUI.Button(new Rect(start+i*(cardW+gap),y,cardW,cardH),label,style)) { uiClickConsumed=true; TapCard(i); }
-            }
-        }
-        if(hoverCard>=0 && hoverCard<hand.Count) {
-            int type=hand[hoverCard];
-            GUI.DrawTexture(new Rect(Screen.width-430,Screen.height-240,390,125),uiPanelTexture);
-            GUI.Label(new Rect(Screen.width-410,Screen.height-230,350,35),CardNames[type].Replace("\n"," "),menuSubStyle);
-            GUI.Label(new Rect(Screen.width-410,Screen.height-190,350,70),CardDescription(type),menuSmallStyle);
-        }
-        if(GUI.Button(new Rect(24,Screen.height-76,150,48),"МЕНЮ",menuButtonStyle)) {
-            CloseCards();
-            menu=true; menuPage=MenuPage.Main;
-            gameWorld.gameObject.SetActive(false);
-            BuildMenuEnvironment(MenuPage.Main);
-            camPos=new Vector3(5.5f,4.2f,-18f); camLook=new Vector3(5.5f,2.1f,13.5f);
-        }
+        DrawGameOverlay();
     }
+
 }
