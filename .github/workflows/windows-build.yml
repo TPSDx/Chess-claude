@@ -53,6 +53,7 @@ jobs:
           path = Path("ChessRogue_Unity_Project/Packages/manifest.json")
           data = json.loads(path.read_text())
           data.setdefault("dependencies", {})["com.unity.modules.animation"] = "1.0.0"
+          data.setdefault("dependencies", {})["com.unity.modules.audio"] = "1.0.0"
           path.write_text(json.dumps(data, indent=2) + "\n")
           PY
 
