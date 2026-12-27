@@ -503,6 +503,12 @@ public class Game : MonoBehaviour {
         doorOpening=false;
     }
 
+    IEnumerator EnterMainDoor() {
+        if(doorOpening) yield break;
+        yield return RotateDoor(0);
+        SetMenuPage(MenuPage.ModeSelect);
+    }
+
     IEnumerator EnterStoryHall() {
         if(doorOpening) yield break;
         yield return RotateDoor(0);
@@ -596,7 +602,21 @@ public class Game : MonoBehaviour {
 
     void Update() {
         if (uiClickConsumed) { uiClickConsumed=false; return; }
-        if (menu || busy) return;
+        if (menu) {
+            if (!doorOpening && Input.GetMouseButtonDown(0) &&
+                Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var doorHit,100f)) {
+                for (int i=0;i<menuDoorPivots.Count;i++) {
+                    if (!doorHit.transform.IsChildOf(menuDoorPivots[i])) continue;
+                    if (menuPage==MenuPage.Main && i==0) StartCoroutine(EnterMainDoor());
+                    else if (menuPage==MenuPage.ModeSelect && i==0) StartCoroutine(EnterStoryHall());
+                    else if (menuPage==MenuPage.ModeSelect && i==1) StartCoroutine(EnterEndlessDoor());
+                    else if (menuPage==MenuPage.StoryRooms) StartCoroutine(EnterStoryDoor(i));
+                    break;
+                }
+            }
+            return;
+        }
+        if (busy) return;
         hoverCard=-1;
         if(cardsOpen && Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hoverHit)) {
             for(int i=0;i<cards.Length;i++)
