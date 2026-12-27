@@ -7,9 +7,9 @@ public class Game : MonoBehaviour {
     MenuPage menuPage=MenuPage.Main;
     Transform gameWorld, menuWorld;
     readonly List<Transform> menuDoorPivots=new List<Transform>();
-    bool doorOpening, cardsOpen, continueStory;
+    bool doorOpening, cardsOpen, continueStory, uiClickConsumed;
     int hoverCard=-1;
-    GUIStyle menuTitleStyle, menuSubStyle, menuButtonStyle, menuSmallStyle, menuDisabledStyle;
+    GUIStyle menuTitleStyle, menuSubStyle, menuButtonStyle, menuSmallStyle, menuDisabledStyle, cardUiStyle;
     Texture2D uiScreenTintTexture, uiPanelTexture, uiButtonTexture, uiHoverTexture, uiAccentTexture, uiDisabledTexture;
     const int StoryRoomCount=4;
     const int Depth = 3; // сложность ИИ
@@ -219,15 +219,21 @@ public class Game : MonoBehaviour {
         uiAccentTexture=UiTexture(new Color(.18f,.48f,.55f,.98f));
         uiDisabledTexture=UiTexture(new Color(.035f,.035f,.05f,.85f));
         Font font=Resources.GetBuiltinResource<Font>("Arial.ttf");
-        menuTitleStyle=new GUIStyle { font=font,fontSize=58,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,normal={textColor=new Color(.91f,.82f,.68f)} };
-        menuSubStyle=new GUIStyle { font=font,fontSize=23,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.62f,.86f,.91f)} };
-        menuSmallStyle=new GUIStyle { font=font,fontSize=17,alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.77f,.76f,.82f)} };
-        menuButtonStyle=new GUIStyle { font=font,fontSize=22,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(24,16,10,10) };
+        float uiScale=Mathf.Clamp(Mathf.Min(Screen.width/1600f,Screen.height/900f),.85f,1.55f);
+        menuTitleStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(64*uiScale),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,normal={textColor=new Color(.91f,.82f,.68f)} };
+        menuSubStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(29*uiScale),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.62f,.86f,.91f)} };
+        menuSmallStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(21*uiScale),alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.77f,.76f,.82f)} };
+        menuButtonStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(27*uiScale),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(24,16,10,10) };
         menuButtonStyle.normal.background=uiButtonTexture;
         menuButtonStyle.hover.background=uiHoverTexture;
         menuButtonStyle.active.background=uiAccentTexture;
         menuButtonStyle.normal.textColor=new Color(.9f,.88f,.95f);
         menuButtonStyle.hover.textColor=Color.white;
+        cardUiStyle=new GUIStyle(menuButtonStyle);
+        cardUiStyle.fontSize=Mathf.RoundToInt(23*uiScale);
+        cardUiStyle.alignment=TextAnchor.MiddleCenter;
+        cardUiStyle.wordWrap=true;
+        cardUiStyle.padding=new RectOffset(10,10,12,12);
         menuDisabledStyle=new GUIStyle(menuButtonStyle);
         menuDisabledStyle.normal.background=uiDisabledTexture;
         menuDisabledStyle.normal.textColor=new Color(.35f,.34f,.4f);
@@ -536,6 +542,7 @@ public class Game : MonoBehaviour {
     }
 
     void Update() {
+        if (uiClickConsumed) { uiClickConsumed=false; return; }
         if (menu || busy) return;
         hoverCard=-1;
         if(cardsOpen && Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hoverHit)) {
@@ -747,9 +754,24 @@ public class Game : MonoBehaviour {
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
         string hudText=(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА I")+"\nСОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:0]+"   •   ПОБЕД: "+victories+"\n"+msg+"   "+engine;
         GUI.Label(new Rect(20,18,Screen.width-40,120),hudText,menuSmallStyle);
-        if(GUI.Button(new Rect(Screen.width-210,Screen.height-82,180,52),"КАРТЫ  ["+hand.Count+"]",menuButtonStyle)) {
+        float uiScale=Mathf.Clamp(Mathf.Min(Screen.width/1600f,Screen.height/900f),.85f,1.55f);
+        if(GUI.Button(new Rect(Screen.width-250*uiScale,Screen.height-88*uiScale,220*uiScale,62*uiScale),"КАРТЫ  ["+hand.Count+"]",menuButtonStyle)) {
             cardsOpen=!cardsOpen; card=-1;
             for(int i=0;i<cards.Length;i++) cSetActive(i);
+        }
+        if(cardsOpen) {
+            float gap=12*uiScale, cardW=Mathf.Min(190*uiScale,(Screen.width-80*uiScale-gap*4)/5f);
+            float total=cardW*hand.Count+gap*Mathf.Max(0,hand.Count-1);
+            float start=(Screen.width-total)*.5f;
+            float cardH=205*uiScale, y=Screen.height-cardH-24*uiScale;
+            GUI.DrawTexture(new Rect(start-18*uiScale,y-14*uiScale,total+36*uiScale,cardH+28*uiScale),uiPanelTexture);
+            for(int i=0;i<hand.Count;i++) {
+                int type=hand[i];
+                GUIStyle style=new GUIStyle(cardUiStyle);
+                style.normal.background=(card==i)?uiAccentTexture:uiButtonTexture;
+                string label=CardNames[type].Replace("\\n"," ")+"\n\n"+CardDescription(type);
+                if(GUI.Button(new Rect(start+i*(cardW+gap),y,cardW,cardH),label,style)) { uiClickConsumed=true; TapCard(i); }
+            }
         }
         if(hoverCard>=0 && hoverCard<hand.Count) {
             int type=hand[hoverCard];
