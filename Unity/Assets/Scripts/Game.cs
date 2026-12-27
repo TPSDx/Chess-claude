@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 public class Game : MonoBehaviour {
@@ -24,6 +25,9 @@ public class Game : MonoBehaviour {
     static readonly string[] CardNames={"ДВОЙНОЙ\nХОД","МОЛОТ","ЗАМОРОЗКА","ТЕЛЕПОРТ","ВОЗРОЖДЕНИЕ","ЩИТ","ЯРОСТЬ","ПЕРЕРОЖДЕНИЕ"};
     Camera cam;
     Transform opponentRoot;
+    string diagnosticPath;
+    bool diagnosticsReady;
+
     readonly string[] opponentNames={"Смотритель","Механик","Архивариус","Хозяин клуба"};
 
 
@@ -31,18 +35,34 @@ public class Game : MonoBehaviour {
     static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.035f,.025f,.09f) : new Color(.12f,.07f,.22f);
 
     static Shader GameShader() {
-        return Resources.Load<Shader>("ArcaneLit")
-            ?? Shader.Find("ChessRogue/ArcaneLit")
-            ?? Shader.Find("Universal Render Pipeline/Lit")
-            ?? Shader.Find("Standard")
-            ?? Shader.Find("Unlit/Color")
-            ?? Shader.Find("Sprites/Default");
+        // Unity displays unsupported/missing shaders as solid magenta.
+        // Select a shader compatible with the active render pipeline instead
+        // of blindly choosing the custom URP-only shader.
+        bool usesSrp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+        string[] candidates = usesSrp
+            ? new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit", "ChessRogue/ArcaneLit", "Unlit/Color", "Sprites/Default" }
+            : new[] { "Standard", "Unlit/Color", "Sprites/Default" };
+        foreach (string shaderName in candidates) {
+            Shader candidate = Shader.Find(shaderName);
+            if (candidate != null && candidate.isSupported) return candidate;
+        }
+        return null;
     }
 
     void Paint(Transform t, Color c) {
         var r=t.GetComponent<Renderer>();
         if (!mats.TryGetValue(c,out var m)) {
-            m=new Material(GameShader());
+            Shader shader=GameShader();
+            if (shader==null) {
+                Diag("FATAL: no supported render shader found; using Unity UI-safe fallback.");
+                shader=Shader.Find("Hidden/InternalErrorShader");
+            }
+            if (shader==null) {
+                Diag("FATAL: Unity returned no fallback shader.");
+                return;
+            }
+            m=new Material(shader);
+            Diag("Material shader selected: "+shader.name+"; supported="+shader.isSupported);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor",c);
             if (m.HasProperty("_Color")) m.SetColor("_Color",c);
             if (m.HasProperty("_EmissionColor")) {
@@ -64,7 +84,37 @@ public class Game : MonoBehaviour {
         return t;
     }
 
+    void Diag(string message) {
+        if (!diagnosticsReady || string.IsNullOrEmpty(diagnosticPath)) return;
+        try { File.AppendAllText(diagnosticPath,"["+System.DateTime.Now.ToString("HH:mm:ss.fff")+"] "+message+System.Environment.NewLine); }
+        catch { }
+    }
+
+    void CaptureUnityLog(string condition,string stackTrace,LogType type) {
+        if (type!=LogType.Error && type!=LogType.Exception && type!=LogType.Assert) return;
+        Diag("UNITY "+type+": "+condition+"\\n"+stackTrace);
+    }
+
+    void OnDestroy() {
+        if (diagnosticsReady) Application.logMessageReceived -= CaptureUnityLog;
+    }
+
+    void OnApplicationQuit() {
+        Diag("Application quit.");
+    }
+
     void Start() {
+        diagnosticPath=Path.Combine(Application.persistentDataPath,"CHESS_ROGUE_DIAGNOSTICS.txt");
+        try {
+            File.WriteAllText(diagnosticPath,"CHESS ROGUE DIAGNOSTICS\\nStarted: "+System.DateTime.Now.ToString("O")+"\\n");
+            diagnosticsReady=true;
+            Application.logMessageReceived += CaptureUnityLog;
+            Diag("Application started. Unity="+Application.unityVersion+"; OS="+SystemInfo.operatingSystem+
+                "; GPU="+SystemInfo.graphicsDeviceName+"; API="+SystemInfo.graphicsDeviceType+
+                "; resolution="+Screen.width+"x"+Screen.height);
+            var pipeline=UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            Diag("Render pipeline: "+(pipeline ? pipeline.GetType().FullName : "Built-in Render Pipeline"));
+        } catch (System.Exception ex) { Debug.LogError("Diagnostics initialization failed: "+ex); }
         Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.LandscapeLeft;
         AudioListener.volume=PlayerPrefs.GetFloat("CHESS_ROGUE_VOLUME",1f);
         int savedQuality=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_QUALITY",QualitySettings.GetQualityLevel()),0,QualitySettings.names.Length-1);
@@ -75,6 +125,7 @@ public class Game : MonoBehaviour {
         cam = Camera.main;
         if (!cam) { var cameraObject=new GameObject("Main Camera"); cameraObject.tag="MainCamera"; cam=cameraObject.AddComponent<Camera>(); }
         gameWorld=new GameObject("GameplayWorld").transform;
+        Diag("Gameplay world root created.");
         cam.transform.position=new Vector3(3.5f,8,-13);
         cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=new Color(.012f,.008f,.035f);
         cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
@@ -240,8 +291,10 @@ public class Game : MonoBehaviour {
     }
 
     void BuildMenuEnvironment(MenuPage page) {
+        Diag("Building menu environment: "+page);
         if(menuWorld) Destroy(menuWorld.gameObject);
         menuWorld=new GameObject("FrontEndEnvironment").transform;
+        Diag("Menu world root created. Page="+page);
         menuDoorPivots.Clear();
         RenderSettings.fog=true;
         RenderSettings.fogMode=FogMode.Linear;
@@ -336,6 +389,7 @@ public class Game : MonoBehaviour {
     }
 
     void SetMenuPage(MenuPage page) {
+        Diag("Menu navigation: "+menuPage+" -> "+page);
         menuPage=page;
         doorOpening=false;
         BuildMenuEnvironment(page);
@@ -472,6 +526,7 @@ public class Game : MonoBehaviour {
     }
 
     void StartMatch(bool endlessMode,bool freshStory,int storyRoomIndex=0) {
+        Diag("StartMatch: endless="+endlessMode+"; freshStory="+freshStory+"; room="+storyRoomIndex);
         endless=endlessMode;
         currentRoom=Mathf.Clamp(storyRoomIndex,0,StoryRoomCount-1);
         if(endless) victories=0;
@@ -486,6 +541,7 @@ public class Game : MonoBehaviour {
         if(menuWorld) menuWorld.gameObject.SetActive(false);
         gameWorld.gameObject.SetActive(true);
         menu=false; msg=endless?"Выживайте как можно дольше":"Первый босс ждёт вашего хода"; engine="";
+        Diag("Gameplay started; camera="+(cam?cam.name:"NULL")+"; active shader="+(tiles[0] && tiles[0].GetComponent<Renderer>() ? tiles[0].GetComponent<Renderer>().sharedMaterial.shader.name : "not available"));
         CreateOpponent();
         camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
         Redraw(); Show();
