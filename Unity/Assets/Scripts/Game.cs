@@ -657,7 +657,10 @@ public class Game : MonoBehaviour {
     IEnumerator Enemy() {
         busy=true;
         if (pos.Result()==null && freezeNext) {
-            freezeNext=false; msg="Противник пропустил ход";
+            freezeNext=false;
+            pos.White=true;
+            pos.Ep=-1;
+            msg="Противник пропустил ход";
         } else if (pos.Result()==null) {
             msg="Соперник думает…"; Anim("Think");
             if (enemy) { camPos=new(3.5f,6,1); camLook=new(3.5f,2.5f,10.5f); }
@@ -668,8 +671,14 @@ public class Game : MonoBehaviour {
             camPos=new(3.5f,11,-5); camLook=new(3.5f,0,3);
             Move chosen=best ?? pos.Best(Depth);
             if(shieldNext && chosen.To==shieldSquare) {
+                bool blackInCheck=pos.InCheck(false);
                 shieldNext=false; shieldSquare=-1;
-                msg="Щит отразил атаку!";
+                if(blackInCheck) yield return Slide(chosen);
+                else {
+                    pos.White=true;
+                    pos.Ep=-1;
+                    msg="Щит отразил атаку!";
+                }
             } else yield return Slide(chosen);
         }
         msg=pos.Result() ?? (pos.InCheck(true) ? "Шах!" : "Ваш ход");
