@@ -60,10 +60,11 @@ jobs:
         run: |
           PROJECT="ChessRogue_Unity_Project"
           rm -rf "$PROJECT/Assets/_Project/Scripts" "$PROJECT/Assets/_Project/Scenes"
-          mkdir -p "$PROJECT/Assets/Scripts" "$PROJECT/Assets/Editor" "$PROJECT/Assets/Shaders"
+          mkdir -p "$PROJECT/Assets/Scripts" "$PROJECT/Assets/Editor" "$PROJECT/Assets/Shaders" "$PROJECT/Assets/Resources"
           cp Unity/Assets/Scripts/*.cs "$PROJECT/Assets/Scripts/"
           cp Unity/Assets/Editor/*.cs "$PROJECT/Assets/Editor/"
           cp Unity/Assets/Shaders/*.shader "$PROJECT/Assets/Shaders/"
+          cp Unity/Assets/Resources/*.shader "$PROJECT/Assets/Resources/"
 
       - name: Add Stockfish 19 Windows engine
         shell: bash
