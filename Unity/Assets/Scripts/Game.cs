@@ -10,7 +10,7 @@ public class Game : MonoBehaviour {
     bool doorOpening, cardsOpen, continueStory;
     int hoverCard=-1;
     GUIStyle menuTitleStyle, menuSubStyle, menuButtonStyle, menuSmallStyle, menuDisabledStyle;
-    Texture2D uiPanelTexture, uiButtonTexture, uiHoverTexture, uiAccentTexture, uiDisabledTexture;
+    Texture2D uiScreenTintTexture, uiPanelTexture, uiButtonTexture, uiHoverTexture, uiAccentTexture, uiDisabledTexture;
     const int StoryRoomCount=4;
     const int Depth = 3; // сложность ИИ
     Pos pos = Pos.Start();
@@ -196,6 +196,7 @@ public class Game : MonoBehaviour {
     }
 
     void BuildMenuStyles() {
+        uiScreenTintTexture=UiTexture(new Color(.008f,.006f,.02f,.16f));
         uiPanelTexture=UiTexture(new Color(.025f,.018f,.045f,.94f));
         uiButtonTexture=UiTexture(new Color(.09f,.055f,.14f,.95f));
         uiHoverTexture=UiTexture(new Color(.19f,.09f,.27f,.98f));
@@ -340,7 +341,7 @@ public class Game : MonoBehaviour {
 
     void DrawFrontEnd() {
         GUI.color=Color.white;
-        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),uiPanelTexture);
+        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),uiScreenTintTexture);
         float sx=Screen.width/1600f, sy=Screen.height/900f;
         float px=48*sx, py=52*sy, pw=490*sx, ph=796*sy;
         GUI.DrawTexture(new Rect(px,py,pw,ph),uiPanelTexture);
@@ -433,7 +434,7 @@ public class Game : MonoBehaviour {
 
     void StartMatch(bool endlessMode,bool freshStory) {
         endless=endlessMode;
-        if(freshStory) victories=0;
+        if(freshStory) { victories=0; PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0); PlayerPrefs.Save(); }
         else victories=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0);
         if(endless) victories=0;
         pos=Pos.Start(); sel=card=-1; extra=false; busy=false;
@@ -649,25 +650,29 @@ public class Game : MonoBehaviour {
         GUI.skin.label.alignment=TextAnchor.UpperCenter;
         if (menu) { DrawFrontEnd(); return; }
         if (pos.Result()!=null) {
-            GUI.color=new Color(.03f,.02f,.02f,.96f);
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-            GUI.color=Color.white;
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),uiScreenTintTexture);
+            var panel=new Rect(Screen.width*.24f,Screen.height*.2f,Screen.width*.52f,Screen.height*.6f);
+            GUI.DrawTexture(panel,uiPanelTexture);
             bool won=pos.Result().Contains("Победа");
-            bool storyComplete=won&&!endless&&victories>=opponentNames.Length;
-            GUI.Label(new Rect(0,Screen.height*.3f,Screen.width,Screen.height*.1f),storyComplete?"ХОЗЯИН КЛУБА ПОБЕЖДЁН":won?"ПОБЕДА":"ПАРТИЯ ОКОНЧЕНА");
-            GUI.Label(new Rect(0,Screen.height*.42f,Screen.width,Screen.height*.1f),storyComplete?"Пять столов пройдены. История завершена.":won?"Побед: "+victories:pos.Result());
-            float x=Screen.width*.1f, w=Screen.width*.8f;
-            if (GUI.Button(new Rect(x,Screen.height*.6f,w,Screen.height*.1f),storyComplete?"В ГЛАВНОЕ МЕНЮ":won?"СЛЕДУЮЩИЙ СОПЕРНИК":"ЕЩЁ ОДНА ПАРТИЯ")) {
-                if (storyComplete) {
-                    menu=true; victories=0; endless=false;
+            GUI.Label(new Rect(panel.x+36,panel.y+45,panel.width-72,76),won?"ДУЭЛЬ ЗАВЕРШЕНА":"ПАРТИЯ ОКОНЧЕНА",menuTitleStyle);
+            string outcome=won
+                ? (endless?"Ты победил. Следующий соперник будет опаснее.":"Смотритель побеждён. Первая комната пройдена.")
+                : pos.Result()+"\nПопробуй изменить тактику и сыграть ещё раз.";
+            GUI.Label(new Rect(panel.x+40,panel.y+145,panel.width-80,95),outcome,menuSubStyle);
+            if(FrontButton(new Rect(panel.x+40,panel.y+285,panel.width-80,62),won&&!endless?"ВЕРНУТЬСЯ К ДВЕРЯМ":"СЫГРАТЬ ЕЩЁ РАЗ")) {
+                if(won&&!endless) {
+                    menu=true;
+                    gameWorld.gameObject.SetActive(false);
+                    SetMenuPage(MenuPage.StoryRooms);
+                } else {
+                    StartMatch(endless,false);
                 }
-                pos=Pos.Start(); sel=card=-1; extra=false; busy=false; msg="Ваш ход"; engine="";
-                camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
-                for(int i=0;i<cards.Length;i++) cSetActive(i);
-                if (!enemy) CreateOpponent();
-                Redraw(); Show();
             }
-            if (!storyComplete && GUI.Button(new Rect(x,Screen.height*.74f,w,Screen.height*.09f),"В ГЛАВНОЕ МЕНЮ")) { menu=true; victories=0; endless=false; pos=Pos.Start(); sel=card=-1; extra=false; engine=""; if (!enemy) CreateOpponent(); Redraw(); Show(); }
+            if(FrontButton(new Rect(panel.x+40,panel.y+365,panel.width-80,58),"В ГЛАВНОЕ МЕНЮ")) {
+                menu=true;
+                gameWorld.gameObject.SetActive(false);
+                SetMenuPage(MenuPage.Main);
+            }
             return;
         }
         if (!grain) {
