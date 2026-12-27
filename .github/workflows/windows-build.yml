@@ -80,8 +80,8 @@ jobs:
           fi
           cp "$ENGINE_EXE" "$ENGINE_DIR/stockfish.exe"
           find stockfish-release -type f -iname '*.nnue' -exec cp {} "$ENGINE_DIR/" \;
-          LICENSE_FILE="$(find stockfish-release -type f \\( -iname 'copying.txt' -o -iname 'license.txt' \\) | head -n 1)"
-          if [ -n "$LICENSE_FILE" ]; then cp "$LICENSE_FILE" "$ENGINE_DIR/COPYING.txt"; fi
+          curl -fL "https://raw.githubusercontent.com/official-stockfish/Stockfish/sf_19/Copying.txt" -o "$ENGINE_DIR/COPYING.txt"
+          printf '%s\n' "Stockfish 19 source: https://github.com/official-stockfish/Stockfish/tree/sf_19" > "$ENGINE_DIR/SOURCE.txt"
           test -s "$ENGINE_DIR/stockfish.exe"
           ls -lh "$ENGINE_DIR"
 
