@@ -65,6 +65,26 @@ jobs:
           cp Unity/Assets/Editor/*.cs "$PROJECT/Assets/Editor/"
           cp Unity/Assets/Shaders/*.shader "$PROJECT/Assets/Shaders/"
 
+      - name: Add Stockfish 19 Windows engine
+        shell: bash
+        run: |
+          PROJECT="ChessRogue_Unity_Project"
+          ENGINE_DIR="$PROJECT/Assets/StreamingAssets/Stockfish"
+          mkdir -p "$ENGINE_DIR" stockfish-release
+          curl -fL "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip" -o stockfish-windows.zip
+          unzip -q stockfish-windows.zip -d stockfish-release
+          ENGINE_EXE="$(find stockfish-release -type f -iname '*.exe' | head -n 1)"
+          if [ -z "$ENGINE_EXE" ]; then
+            echo "::error::Stockfish archive did not contain a Windows executable"
+            exit 1
+          fi
+          cp "$ENGINE_EXE" "$ENGINE_DIR/stockfish.exe"
+          find stockfish-release -type f -iname '*.nnue' -exec cp {} "$ENGINE_DIR/" \;
+          LICENSE_FILE="$(find stockfish-release -type f \\( -iname 'copying.txt' -o -iname 'license.txt' \\) | head -n 1)"
+          if [ -n "$LICENSE_FILE" ]; then cp "$LICENSE_FILE" "$ENGINE_DIR/COPYING.txt"; fi
+          test -s "$ENGINE_DIR/stockfish.exe"
+          ls -lh "$ENGINE_DIR"
+
       - name: Build Windows x86_64
         uses: game-ci/unity-builder@v4
         env:
