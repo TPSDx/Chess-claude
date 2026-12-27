@@ -120,5 +120,31 @@ public class Pos {
         foreach (var m in l) { int v=-Make(m).Search(depth-1,-1000000,-a); if (v>a) { a=v; best=m; } }
         return best;
     }
+
+    public string Fen() {
+        var ranks=new List<string>();
+        const string names=" pnbrqk";
+        for(int r=7;r>=0;r--) {
+            int empty=0; var row="";
+            for(int f=0;f<8;f++) {
+                int piece=B[r*8+f];
+                if(piece==0) { empty++; continue; }
+                if(empty>0) { row+=empty.ToString(); empty=0; }
+                char ch=names[Math.Abs(piece)];
+                row+=piece>0?char.ToUpperInvariant(ch):ch;
+            }
+            if(empty>0) row+=empty.ToString();
+            ranks.Add(row);
+        }
+        string castling="";
+        if((Castle&1)!=0) castling+="K";
+        if((Castle&2)!=0) castling+="Q";
+        if((Castle&4)!=0) castling+="k";
+        if((Castle&8)!=0) castling+="q";
+        if(castling.Length==0) castling="-";
+        string ep=Ep<0?"-":((char)('a'+Ep%8)).ToString()+((char)('1'+Ep/8)).ToString();
+        return string.Join("/",ranks)+" "+(White?"w":"b")+" "+castling+" "+ep+" "+Half+" 1";
+    }
+
     public long Perft(int d) { if (d==0) return 1; long n=0; foreach (var m in Legal()) n+=Make(m).Perft(d-1); return n; }
 }
