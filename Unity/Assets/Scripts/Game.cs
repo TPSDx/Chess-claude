@@ -158,10 +158,13 @@ public class Game : MonoBehaviour {
         enemy=null;
         opponentRoot=new GameObject("ProceduralHumanBoss").transform;
         opponentRoot.SetParent(gameWorld,false);
-        Color coat=endless?new Color(.1f,.12f,.19f):new Color(.16f,.055f,.12f);
+        Color[] coats={new Color(.16f,.055f,.12f),new Color(.19f,.16f,.075f),new Color(.055f,.16f,.19f),new Color(.07f,.065f,.09f)};
+        Color[] hairs={new Color(.055f,.035f,.04f),new Color(.12f,.07f,.035f),new Color(.035f,.08f,.1f),new Color(.018f,.018f,.025f)};
+        int bossStyle=endless?Random.Range(0,coats.Length):Mathf.Clamp(currentRoom,0,coats.Length-1);
+        Color coat=coats[bossStyle];
         Color trim=new Color(.68f,.42f,.18f);
         Color skin=new Color(.63f,.39f,.27f);
-        Color hair=new Color(.055f,.035f,.04f);
+        Color hair=hairs[bossStyle];
         // Сидящий человек за столом: корпус, воротник, голова и отдельные черты лица.
         Prim(PrimitiveType.Cube,new Vector3(3.5f,.82f,10.2f),new Vector3(1.45f,1.55f,.72f),coat,opponentRoot);
         Prim(PrimitiveType.Capsule,new Vector3(3.5f,1.76f,10.13f),new Vector3(.27f,.34f,.27f),skin,opponentRoot);
@@ -693,6 +696,13 @@ public class Game : MonoBehaviour {
         Show(); busy=false;
     }
 
+    void CloseCards() {
+        cardsOpen=false;
+        hoverCard=-1;
+        card=-1;
+        for(int i=0;i<cards.Length;i++) cSetActive(i);
+    }
+
     void OnGUI() {
         GUI.skin.label.fontSize=Screen.width/24;
         GUI.skin.label.alignment=TextAnchor.UpperCenter;
@@ -710,6 +720,7 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(panel.x+40,panel.y+145,panel.width-80,95),outcome,menuSubStyle);
             if(FrontButton(new Rect(panel.x+40,panel.y+285,panel.width-80,62),won&&!endless?"ВЕРНУТЬСЯ К ДВЕРЯМ":"СЫГРАТЬ ЕЩЁ РАЗ")) {
                 if(won&&!endless) {
+                    CloseCards();
                     continueStory=true;
                     menu=true;
                     gameWorld.gameObject.SetActive(false);
@@ -720,6 +731,7 @@ public class Game : MonoBehaviour {
                 }
             }
             if(FrontButton(new Rect(panel.x+40,panel.y+365,panel.width-80,58),"В ГЛАВНОЕ МЕНЮ")) {
+                CloseCards();
                 menu=true;
                 gameWorld.gameObject.SetActive(false);
                 SetMenuPage(MenuPage.Main);
@@ -746,6 +758,7 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(Screen.width-410,Screen.height-190,350,70),CardDescription(type),menuSmallStyle);
         }
         if(GUI.Button(new Rect(24,Screen.height-76,150,48),"МЕНЮ",menuButtonStyle)) {
+            CloseCards();
             menu=true; menuPage=MenuPage.Main;
             gameWorld.gameObject.SetActive(false);
             BuildMenuEnvironment(MenuPage.Main);
