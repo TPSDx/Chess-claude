@@ -31,7 +31,8 @@ public class Game : MonoBehaviour {
     static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.035f,.025f,.09f) : new Color(.12f,.07f,.22f);
 
     static Shader GameShader() {
-        return Shader.Find("Universal Render Pipeline/Lit")
+        return Shader.Find("ChessRogue/ArcaneLit")
+            ?? Shader.Find("Universal Render Pipeline/Lit")
             ?? Shader.Find("Standard")
             ?? Shader.Find("Unlit/Color")
             ?? Shader.Find("Sprites/Default");
@@ -45,9 +46,12 @@ public class Game : MonoBehaviour {
             if (m.HasProperty("_Color")) m.SetColor("_Color",c);
             if (m.HasProperty("_EmissionColor")) {
                 m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor",c*0.22f);
+                m.SetColor("_EmissionColor",c*0.34f);
             }
-            m.renderQueue=3000;
+            if (m.HasProperty("_FresnelColor")) m.SetColor("_FresnelColor",Color.Lerp(c,new Color(.22f,.72f,1f),.42f));
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic",.42f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness",.78f);
+            m.renderQueue=2000;
             mats[c]=m;
         }
         r.sharedMaterial=m;
