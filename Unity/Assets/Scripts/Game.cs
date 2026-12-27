@@ -14,11 +14,28 @@ public class Game : MonoBehaviour {
 
 
     static Vector3 At(int i) => new Vector3(i%8,0,i/8);
-    static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.12f,.06f,.05f) : new Color(.5f,.36f,.3f);
+    static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.035f,.025f,.09f) : new Color(.12f,.07f,.22f);
+
+    static Shader GameShader() {
+        return Shader.Find("Universal Render Pipeline/Lit")
+            ?? Shader.Find("Standard")
+            ?? Shader.Find("Unlit/Color")
+            ?? Shader.Find("Sprites/Default");
+    }
 
     void Paint(Transform t, Color c) {
         var r=t.GetComponent<Renderer>();
-        if (!mats.TryGetValue(c,out var m)) mats[c]=m=new Material(r.sharedMaterial){color=c};
+        if (!mats.TryGetValue(c,out var m)) {
+            m=new Material(GameShader());
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor",c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color",c);
+            if (m.HasProperty("_EmissionColor")) {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor",c*0.22f);
+            }
+            m.renderQueue=3000;
+            mats[c]=m;
+        }
         r.sharedMaterial=m;
     }
     Transform Prim(PrimitiveType type, Vector3 p, Vector3 s, Color c, Transform parent=null) {
@@ -28,23 +45,23 @@ public class Game : MonoBehaviour {
     }
 
     void Start() {
-        Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.Portrait;
+        Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.LandscapeLeft;
         long perft3=pos.Perft(3);
         Debug.Log("perft(3)="+perft3+" (ожидается 8902)");
         if (perft3!=8902) Debug.LogError("Chess move generator Perft(3) mismatch: "+perft3);
         cam = Camera.main;
         if (!cam) { var cameraObject=new GameObject("Main Camera"); cameraObject.tag="MainCamera"; cam=cameraObject.AddComponent<Camera>(); }
         cam.transform.position=new Vector3(3.5f,8,-13);
-        cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=Color.black;
+        cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=new Color(.012f,.008f,.035f);
         cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
         foreach (var l in FindObjectsOfType<Light>()) l.enabled=false;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight=new Color(.2f,.1f,.1f);
+        RenderSettings.ambientLight=new Color(.22f,.12f,.34f);
         var lamp=new GameObject("Lamp").AddComponent<Light>();
-        lamp.type=LightType.Point; lamp.range=30; lamp.intensity=50; lamp.color=new Color(1,.72f,.55f);
+        lamp.type=LightType.Point; lamp.range=30; lamp.intensity=8; lamp.color=new Color(.55f,.28f,1f);
         lamp.shadows=LightShadows.None; lamp.transform.position=new Vector3(3.5f,6,3.5f);
 
-        Prim(PrimitiveType.Cube,new Vector3(3.5f,-.4f,3.5f),new Vector3(11,.5f,11),new Color(.18f,.07f,.05f));
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,-.4f,3.5f),new Vector3(11,.5f,11),new Color(.035f,.018f,.08f));
         for (int i=0;i<64;i++) tiles[i]=Prim(PrimitiveType.Cube,At(i)+Vector3.down*.1f,new Vector3(1,.2f,1),TileColor(i));
         Scenery();
         var font=Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -52,7 +69,7 @@ public class Game : MonoBehaviour {
         for (int i=0;i<2;i++) {
             var c=cards[i]=new GameObject("Card").transform; c.SetParent(cam.transform,false);
             c.localPosition=new Vector3(i*1.5f-.75f,-3.2f,5);
-            Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(1.3f,1.8f,.02f),new Color(.35f,.05f,.06f),c);
+            Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(1.3f,1.8f,.02f),new Color(.12f,.035f,.24f),c);
             var t=new GameObject("Text").AddComponent<TextMesh>(); t.transform.SetParent(c,false);
             t.transform.localPosition=new Vector3(0,0,-.05f);
             t.font=font; t.GetComponent<Renderer>().sharedMaterial=font.material;
@@ -121,7 +138,7 @@ public class Game : MonoBehaviour {
             if (pieces[i]) Destroy(pieces[i].gameObject);
             pieces[i]=null;
             int k=Mathf.Abs(pos.B[i]); if (k==0) continue;
-            var c=pos.B[i]>0 ? new Color(.72f,.6f,.46f) : new Color(.09f,.05f,.04f);
+            var c=pos.B[i]>0 ? new Color(.45f,.85f,1f) : new Color(.13f,.08f,.22f);
             var root=pieces[i]=new GameObject("Piece").transform; root.position=At(i);
             var body=new GameObject("Mesh",typeof(MeshFilter),typeof(MeshRenderer)).transform; body.SetParent(root,false);
             body.GetComponent<MeshFilter>().sharedMesh=meshes[k]??=Pieces.Make(k);
@@ -160,7 +177,7 @@ public class Game : MonoBehaviour {
 
     void Show() {
         var l=pos.Legal();
-        for (int i=0;i<64;i++) Paint(tiles[i], i==sel || l.Exists(m=>m.From==sel&&m.To==i) ? new Color(.6f,.05f,.05f) : TileColor(i));
+        for (int i=0;i<64;i++) Paint(tiles[i], i==sel || l.Exists(m=>m.From==sel&&m.To==i) ? new Color(.1f,.85f,1f) : TileColor(i));
     }
 
     void Update() {
