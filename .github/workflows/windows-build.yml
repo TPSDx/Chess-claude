@@ -44,6 +44,23 @@ jobs:
           test -d ChessRogue_Unity_Project/Packages
           test -d ChessRogue_Unity_Project/ProjectSettings
 
+      - name: Enable legacy and new input handling
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("ChessRogue_Unity_Project/ProjectSettings/ProjectSettings.asset")
+          if not path.exists():
+              raise SystemExit("ProjectSettings.asset is missing from the Unity base project")
+          content = path.read_text()
+          import re
+          updated, count = re.subn(r"(?m)^  activeInputHandler: .*?$", "  activeInputHandler: 2", content)
+          if count == 0:
+              raise SystemExit("Could not find activeInputHandler in ProjectSettings.asset")
+          path.write_text(updated)
+          print("Set activeInputHandler=2 (Both)")
+          PY
+
       - name: Enable Unity Animation module
         shell: bash
         run: |
