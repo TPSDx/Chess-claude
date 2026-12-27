@@ -16,7 +16,7 @@ public class Game : MonoBehaviour {
     Pos pos = Pos.Start();
     readonly Transform[] pieces = new Transform[64], tiles = new Transform[64], cards = new Transform[5];
     readonly Dictionary<Color,Material> mats = new();
-    int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories; string msg="Ваш ход";
+    int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories, currentRoom; string msg="Ваш ход";
     readonly List<int> hand = new List<int>{0,1};
     readonly TextMesh[] cardTexts = new TextMesh[5];
     bool freezeNext, shieldNext, furyNext;
@@ -24,7 +24,7 @@ public class Game : MonoBehaviour {
     static readonly string[] CardNames={"ДВОЙНОЙ\nХОД","МОЛОТ","ЗАМОРОЗКА","ТЕЛЕПОРТ","ВОЗРОЖДЕНИЕ","ЩИТ","ЯРОСТЬ","ПЕРЕРОЖДЕНИЕ"};
     Camera cam;
     Transform opponentRoot;
-    readonly string[] opponentNames={"Смотритель","Механик","Старый шахтёр","Карточный шулер","Хозяин клуба"};
+    readonly string[] opponentNames={"Смотритель","Механик","Архивариус","Хозяин клуба"};
 
 
     static Vector3 At(int i) => new Vector3(i%8,0,i/8);
@@ -286,9 +286,11 @@ public class Game : MonoBehaviour {
             BuildDoor(new Vector3(3.1f,1.15f,16f),3.1f,4.1f,new Color(.13f,.42f,.49f),"STORY",false);
             BuildDoor(new Vector3(10.2f,1.15f,16f),3.1f,4.1f,new Color(.43f,.22f,.55f),"ENDLESS",false);
         } else {
+            int unlockedRooms=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)+1,1,StoryRoomCount);
+            Color[] glows={new Color(.2f,.48f,.56f),new Color(.34f,.23f,.56f),new Color(.56f,.29f,.19f),new Color(.68f,.48f,.2f)};
             for(int i=0;i<StoryRoomCount;i++) {
                 float x=3.8f+i*3.1f;
-                BuildDoor(new Vector3(x,1.15f,15.5f),2.65f,4.0f,i==0?new Color(.2f,.48f,.56f):new Color(.08f,.075f,.1f),"ROOM "+(i+1),i>0);
+                BuildDoor(new Vector3(x,1.15f,15.5f),2.65f,4.0f,glows[i],"ROOM "+(i+1),i>=unlockedRooms);
             }
         }
     }
@@ -365,7 +367,7 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(px+40*sx,py+139*sy,pw-80*sx,36*sy),"THE LAST MOVE",menuSubStyle);
             GUI.Label(new Rect(px+40*sx,py+205*sy,pw-80*sx,66*sy),"Каждая взятая фигура может изменить правила этой дуэли.",menuSmallStyle);
             float bx=px+36*sx, bw=pw-72*sx, bh=62*sy, gap=17*sy, by=py+334*sy;
-            if(FrontButton(new Rect(bx,by,bw,bh),"НОВАЯ ИГРА")) { continueStory=false; SetMenuPage(MenuPage.ModeSelect); }
+            if(FrontButton(new Rect(bx,by,bw,bh),"НОВАЯ ИГРА")) { continueStory=false; PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0); PlayerPrefs.Save(); SetMenuPage(MenuPage.ModeSelect); }
             bool canContinue=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>0;
             if(FrontButton(new Rect(bx,by+(bh+gap),bw,bh),"ПРОДОЛЖИТЬ",canContinue)) { continueStory=true; SetMenuPage(MenuPage.StoryRooms); }
             if(FrontButton(new Rect(bx,by+2*(bh+gap),bw,bh),"НАСТРОЙКИ")) SetMenuPage(MenuPage.Settings);
@@ -381,11 +383,16 @@ public class Game : MonoBehaviour {
         }
         else if(menuPage==MenuPage.StoryRooms) {
             GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,75*sy),"ЧЕТЫРЕ КОМНАТЫ",menuTitleStyle);
-            GUI.Label(new Rect(px+40*sx,py+150*sy,pw-80*sx,85*sy),"Ключей не будет. Сейчас открыта только первая дверь. За ней ждёт первый босс.",menuSmallStyle);
-            float bx=px+36*sx, bw=pw-72*sx, bh=60*sy;
-            if(FrontButton(new Rect(bx,py+310*sy,bw,bh),"I   ПЕРВЫЙ БОСС  ›")) StartCoroutine(EnterStoryDoor());
-            for(int i=1;i<StoryRoomCount;i++)
-                GUI.Label(new Rect(bx,py+(310+i*78)*sy,bw,bh),"0"+(i+1)+"   ЗАПЕРТО",menuDisabledStyle);
+            int unlockedRooms=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)+1,1,StoryRoomCount);
+            GUI.Label(new Rect(px+40*sx,py+150*sy,pw-80*sx,85*sy),
+                unlockedRooms==1?"Ключей нет. Открыта только первая дверь. За ней ждёт первый босс.":"Победа над боссом открывает следующую комнату.",
+                menuSmallStyle);
+            float bx=px+36*sx, bw=pw-72*sx, bh=58*sy;
+            for(int i=0;i<StoryRoomCount;i++) {
+                string label="0"+(i+1)+"   "+opponentNames[i]+(i<unlockedRooms?"  ›":"   ЗАПЕРТО");
+                Rect buttonRect=new Rect(bx,py+(285+i*72)*sy,bw,bh);
+                if(FrontButton(buttonRect,label,i<unlockedRooms)) StartCoroutine(EnterStoryDoor(i));
+            }
             if(FrontButton(new Rect(bx,py+ph-105*sy,bw,56*sy),"НАЗАД")) SetMenuPage(MenuPage.ModeSelect);
         }
         else {
@@ -410,12 +417,15 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(1050*sx,330*sy,420*sx,110*sy),"БЕСКОНЕЧНАЯ ИГРА\nОдна дуэль за другой. Сложность растёт.",menuSmallStyle);
         }
         if(menuPage==MenuPage.StoryRooms) {
-            GUI.Label(new Rect(590*sx,250*sy,900*sx,70*sy),"ПЕРВАЯ ДВЕРЬ ОТКРЫТА",menuSubStyle);
+            int unlockedRooms=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)+1,1,StoryRoomCount);
+            GUI.Label(new Rect(590*sx,250*sy,900*sx,70*sy),"ПРОЙДЕНО: "+(unlockedRooms-1)+" / "+StoryRoomCount,menuSubStyle);
             for(int i=0;i<StoryRoomCount;i++) {
                 float x=(590+i*225)*sx;
-                GUI.DrawTexture(new Rect(x,330*sy,205*sx,195*sy),i==0?uiHoverTexture:uiDisabledTexture);
+                bool open=i<unlockedRooms;
+                GUI.DrawTexture(new Rect(x,330*sy,205*sx,195*sy),open?uiHoverTexture:uiDisabledTexture);
                 GUI.Label(new Rect(x+16*sx,350*sy,175*sx,48*sy),"КОМНАТА 0"+(i+1),menuSubStyle);
-                GUI.Label(new Rect(x+16*sx,408*sy,175*sx,70*sy),i==0?"СМОТРИТЕЛЬ\nДоступна":"ЗАПЕРТО\nКонтент закрыт",menuSmallStyle);
+                string state=open?opponentNames[i]+"\\nДоступна":"ЗАПЕРТО\\nПобеди босса";
+                GUI.Label(new Rect(x+16*sx,408*sy,175*sx,70*sy),state,menuSmallStyle);
             }
         }
     }
@@ -438,10 +448,12 @@ public class Game : MonoBehaviour {
         yield return RotateDoor(0);
         SetMenuPage(MenuPage.StoryRooms);
     }
-    IEnumerator EnterStoryDoor() {
+    IEnumerator EnterStoryDoor(int roomIndex) {
         if(doorOpening) yield break;
-        yield return RotateDoor(0);
-        StartMatch(false,!continueStory);
+        int unlockedRooms=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)+1,1,StoryRoomCount);
+        if(roomIndex<0 || roomIndex>=unlockedRooms) yield break;
+        yield return RotateDoor(roomIndex);
+        StartMatch(false,!continueStory,roomIndex);
     }
 
     IEnumerator EnterEndlessDoor() {
@@ -450,11 +462,13 @@ public class Game : MonoBehaviour {
         StartMatch(true,true);
     }
 
-    void StartMatch(bool endlessMode,bool freshStory) {
+    void StartMatch(bool endlessMode,bool freshStory,int storyRoomIndex=0) {
         endless=endlessMode;
+        currentRoom=Mathf.Clamp(storyRoomIndex,0,StoryRoomCount-1);
         if(endless) victories=0;
         else if(freshStory) { victories=0; PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0); PlayerPrefs.Save(); }
         else victories=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0);
+        continueStory=true;
         pos=Pos.Start(); sel=card=-1; extra=false; busy=false;
         freezeNext=shieldNext=furyNext=false; shieldSquare=-1;
         hand.Clear(); hand.Add(0); hand.Add(1);
@@ -535,7 +549,7 @@ public class Game : MonoBehaviour {
         if (card>=0 && hand[card]==3) {
             if (sel<0 && pos.B[sq]>0) { sel=sq; msg="Выберите пустую клетку для телепорта"; Show(); return; }
             if (sel>=0 && pos.B[sq]==0) {
-                if(Math.Abs(pos.B[sel])==6) { msg="Короля нельзя перемещать картой"; return; }
+                if(Mathf.Abs(pos.B[sel])==6) { msg="Короля нельзя перемещать картой"; return; }
                 var moved=pos.Clone();
                 moved.B[sq]=moved.B[sel]; moved.B[sel]=0; moved.White=false;
                 if(moved.InCheck(true)) { msg="Нельзя оставлять своего короля под шахом"; return; }
@@ -660,8 +674,11 @@ public class Game : MonoBehaviour {
         }
         msg=pos.Result() ?? (pos.InCheck(true) ? "Шах!" : "Ваш ход");
         if (msg.Contains("Победа")) {
-            Anim("Lose"); victories++;
-            if(!endless) PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",Mathf.Max(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0),victories));
+            Anim("Lose");
+            if(!endless) {
+                victories=Mathf.Max(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0),currentRoom+1);
+                PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",victories);
+            } else victories++;
             PlayerPrefs.Save();
         }
         Show(); busy=false;
@@ -677,8 +694,9 @@ public class Game : MonoBehaviour {
             GUI.DrawTexture(panel,uiPanelTexture);
             bool won=pos.Result().Contains("Победа");
             GUI.Label(new Rect(panel.x+36,panel.y+45,panel.width-72,76),won?"ДУЭЛЬ ЗАВЕРШЕНА":"ПАРТИЯ ОКОНЧЕНА",menuTitleStyle);
+            bool storyComplete=won&&!endless&&PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>=StoryRoomCount;
             string outcome=won
-                ? (endless?"Ты победил. Следующий соперник будет опаснее.":"Смотритель побеждён. Первая комната пройдена.")
+                ? (endless?"Ты победил. Следующий соперник будет опаснее.":storyComplete?"Все четыре комнаты пройдены.":"Босс побеждён. Следующая дверь теперь открыта.")
                 : pos.Result()+"\nПопробуй изменить тактику и сыграть ещё раз.";
             GUI.Label(new Rect(panel.x+40,panel.y+145,panel.width-80,95),outcome,menuSubStyle);
             if(FrontButton(new Rect(panel.x+40,panel.y+285,panel.width-80,62),won&&!endless?"ВЕРНУТЬСЯ К ДВЕРЯМ":"СЫГРАТЬ ЕЩЁ РАЗ")) {
@@ -686,9 +704,10 @@ public class Game : MonoBehaviour {
                     continueStory=true;
                     menu=true;
                     gameWorld.gameObject.SetActive(false);
-                    SetMenuPage(MenuPage.StoryRooms);
+                    if(storyComplete) SetMenuPage(MenuPage.Main);
+                    else SetMenuPage(MenuPage.StoryRooms);
                 } else {
-                    StartMatch(endless,false);
+                    StartMatch(endless,false,currentRoom);
                 }
             }
             if(FrontButton(new Rect(panel.x+40,panel.y+365,panel.width-80,58),"В ГЛАВНОЕ МЕНЮ")) {
