@@ -118,7 +118,16 @@ public class Game : MonoBehaviour {
         fish=new Stockfish();
         var wood=new Texture2D(128,128);
         for (int x=0;x<128;x++) for (int y=0;y<128;y++) wood.SetPixel(x,y,Color.white*(.5f+Mathf.PerlinNoise(x*.15f,y*.01f)*.8f));
-        wood.Apply(); mats[new Color(.18f,.07f,.05f)].mainTexture=wood;
+        wood.Apply();
+        Color woodColor=new Color(.18f,.07f,.05f);
+        Material woodMaterial;
+        if(!mats.TryGetValue(woodColor,out woodMaterial)) {
+            woodMaterial=new Material(GameShader());
+            if(woodMaterial.HasProperty("_Color")) woodMaterial.SetColor("_Color",woodColor);
+            if(woodMaterial.HasProperty("_BaseColor")) woodMaterial.SetColor("_BaseColor",woodColor);
+            mats[woodColor]=woodMaterial;
+        }
+        woodMaterial.mainTexture=wood;
         var dark=new Color(.07f,.04f,.035f); var wall=new Color(.13f,.09f,.08f);
         Prim(PrimitiveType.Cube,new(3.5f,-.12f,3.5f),new(8.8f,.2f,8.8f),dark); // рамка доски
         foreach (float z in new[]{-6f,12f}) { // кресла
@@ -131,6 +140,7 @@ public class Game : MonoBehaviour {
         Prim(PrimitiveType.Cylinder,new(3.5f,8,3.5f),new(2,.25f,2),dark); // абажур
         for (int i=0;i<4;i++) { // провода
             var l=new GameObject("Wire").AddComponent<LineRenderer>();
+            l.transform.SetParent(gameWorld,false);
             l.sharedMaterial=mats[dark]; l.widthMultiplier=.08f; l.positionCount=20;
             for (int j=0;j<20;j++) l.SetPosition(j,new Vector3(-7+j*1.1f,7-i*.7f-Mathf.Sin(j*Mathf.PI/19)*(1+i*.4f),15.5f));
         }
@@ -438,9 +448,9 @@ public class Game : MonoBehaviour {
 
     void StartMatch(bool endlessMode,bool freshStory) {
         endless=endlessMode;
-        if(freshStory) { victories=0; PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0); PlayerPrefs.Save(); }
-        else victories=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0);
         if(endless) victories=0;
+        else if(freshStory) { victories=0; PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0); PlayerPrefs.Save(); }
+        else victories=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0);
         pos=Pos.Start(); sel=card=-1; extra=false; busy=false;
         freezeNext=shieldNext=furyNext=false; shieldSquare=-1;
         hand.Clear(); hand.Add(0); hand.Add(1);
@@ -691,7 +701,7 @@ public class Game : MonoBehaviour {
         if (Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
         GUI.Label(new Rect(20,18,Screen.width-40,120),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА I")+"
-СОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:Mathf.Min(victories,opponentNames.Length-1)]+"   •   ПОБЕД: "+victories+"
+СОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:0]+"   •   ПОБЕД: "+victories+"
 "+msg+"   "+engine,menuSmallStyle);
         if(GUI.Button(new Rect(Screen.width-210,Screen.height-82,180,52),"КАРТЫ  ["+hand.Count+"]",menuButtonStyle)) {
             cardsOpen=!cardsOpen; card=-1;
