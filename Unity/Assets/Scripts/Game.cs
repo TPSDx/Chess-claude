@@ -32,7 +32,7 @@ public class Game : MonoBehaviour {
 
 
     static Vector3 At(int i) => new Vector3(i%8,0,i/8);
-    static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.035f,.025f,.09f) : new Color(.12f,.07f,.22f);
+    static Color TileColor(int i) => (i%8+i/8)%2==0 ? new Color(.075f,.105f,.135f) : new Color(.68f,.59f,.44f);
 
     static Shader GameShader() {
         // Unity displays unsupported/missing shaders as solid magenta.
@@ -551,7 +551,7 @@ public class Game : MonoBehaviour {
             if (pieces[i]) Destroy(pieces[i].gameObject);
             pieces[i]=null;
             int k=Mathf.Abs(pos.B[i]); if (k==0) continue;
-            var c=pos.B[i]>0 ? new Color(.45f,.85f,1f) : new Color(.13f,.08f,.22f);
+            var c=pos.B[i]>0 ? new Color(.82f,.88f,.91f) : new Color(.42f,.19f,.105f);
             var root=pieces[i]=new GameObject("Piece").transform; root.SetParent(gameWorld,false); root.position=At(i);
             var body=new GameObject("Mesh",typeof(MeshFilter),typeof(MeshRenderer)).transform; body.SetParent(root,false);
             body.GetComponent<MeshFilter>().sharedMesh=meshes[k]??=Pieces.Make(k);
