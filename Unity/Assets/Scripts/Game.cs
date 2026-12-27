@@ -3,6 +3,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public class Game : MonoBehaviour {
+    enum MenuPage { Main, ModeSelect, StoryRooms, Settings }
+    MenuPage menuPage=MenuPage.Main;
+    Transform gameWorld, menuWorld;
+    readonly List<Transform> menuDoorPivots=new List<Transform>();
+    bool doorOpening, cardsOpen, continueStory;
+    int hoverCard=-1;
+    GUIStyle menuTitleStyle, menuSubStyle, menuButtonStyle, menuSmallStyle, menuDisabledStyle;
+    Texture2D uiPanelTexture, uiButtonTexture, uiHoverTexture, uiAccentTexture, uiDisabledTexture;
+    const int StoryRoomCount=4;
     const int Depth = 3; // сложность ИИ
     Pos pos = Pos.Start();
     readonly Transform[] pieces = new Transform[64], tiles = new Transform[64], cards = new Transform[5];
@@ -44,6 +53,7 @@ public class Game : MonoBehaviour {
         r.sharedMaterial=m;
     }
     Transform Prim(PrimitiveType type, Vector3 p, Vector3 s, Color c, Transform parent=null) {
+        if(parent==null && gameWorld!=null) parent=gameWorld;
         var t=GameObject.CreatePrimitive(type).transform;
         t.SetParent(parent,false); t.localPosition=p; t.localScale=s; Paint(t,c);
         return t;
@@ -56,6 +66,7 @@ public class Game : MonoBehaviour {
         if (perft3!=8902) Debug.LogError("Chess move generator Perft(3) mismatch: "+perft3);
         cam = Camera.main;
         if (!cam) { var cameraObject=new GameObject("Main Camera"); cameraObject.tag="MainCamera"; cam=cameraObject.AddComponent<Camera>(); }
+        gameWorld=new GameObject("GameplayWorld").transform;
         cam.transform.position=new Vector3(3.5f,8,-13);
         cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=new Color(.012f,.008f,.035f);
         cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
@@ -63,6 +74,7 @@ public class Game : MonoBehaviour {
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.22f,.12f,.34f);
         var lamp=new GameObject("Lamp").AddComponent<Light>();
+        lamp.transform.SetParent(gameWorld,false);
         lamp.type=LightType.Point; lamp.range=30; lamp.intensity=8; lamp.color=new Color(.55f,.28f,1f);
         lamp.shadows=LightShadows.None; lamp.transform.position=new Vector3(3.5f,6,3.5f);
 
@@ -82,6 +94,16 @@ public class Game : MonoBehaviour {
             c.gameObject.SetActive(i<hand.Count);
         }
         Redraw();
+        gameWorld.gameObject.SetActive(false);
+        cardsOpen=false;
+        for(int i=0;i<cards.Length;i++) cSetActive(i);
+        BuildMenuStyles();
+        BuildMenuEnvironment(MenuPage.Main);
+        camPos=new Vector3(5.5f,4.2f,-18f);
+        camLook=new Vector3(5.5f,2.1f,13.5f);
+        look=camLook;
+        cam.transform.position=camPos;
+        cam.transform.LookAt(camLook);
     }
 
     readonly Mesh[] meshes=new Mesh[7];
@@ -112,31 +134,322 @@ public class Game : MonoBehaviour {
         RenderSettings.fogStartDistance=16; RenderSettings.fogEndDistance=36;
         // Модель противника: префаб Assets/Resources/Opponent с триггерами Think, React, Lose
         var prefab=Resources.Load<GameObject>("Opponent");
-        if (prefab) enemy=Instantiate(prefab,new Vector3(3.5f,-3,10.5f),Quaternion.Euler(0,180,0)).GetComponentInChildren<Animator>();
+        if (prefab) {
+            var instance=Instantiate(prefab,new Vector3(3.5f,-1.2f,10.5f),Quaternion.Euler(0,180,0));
+            instance.transform.SetParent(gameWorld,false);
+            enemy=instance.GetComponentInChildren<Animator>();
+        }
         else CreateOpponent();
     }
     void CreateOpponent() {
         if (opponentRoot) Destroy(opponentRoot.gameObject);
-        opponentRoot=new GameObject("ProceduralOpponent").transform;
-        Color[] coats={
-            new Color(.16f,.12f,.1f), new Color(.18f,.22f,.24f),
-            new Color(.34f,.19f,.1f), new Color(.2f,.08f,.18f),
-            new Color(.08f,.07f,.09f)
-        };
-        Color coat=coats[endless ? victories%coats.Length : Mathf.Min(victories,coats.Length-1)];
-        Color hood=Color.Lerp(coat,Color.black,.35f);
-        Prim(PrimitiveType.Capsule,new Vector3(3.5f,.55f,10f),new Vector3(1.65f,1.35f,1.0f),coat,opponentRoot);
-        Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.0f,10f),new Vector3(1.05f,1.2f,.95f),hood,opponentRoot);
-        Prim(PrimitiveType.Sphere,new Vector3(3.5f,1.95f,9.53f),new Vector3(.66f,.5f,.12f),new Color(.23f,.18f,.15f),opponentRoot);
-        Color eye=new Color(.9f,.55f,.2f);
-        Prim(PrimitiveType.Cube,new Vector3(3.28f,2.04f,9.405f),new Vector3(.13f,.045f,.025f),eye,opponentRoot);
-        Prim(PrimitiveType.Cube,new Vector3(3.72f,2.04f,9.405f),new Vector3(.13f,.045f,.025f),eye,opponentRoot);
-        var left=Prim(PrimitiveType.Capsule,new Vector3(2.55f,.15f,9.05f),new Vector3(.38f,1.15f,.38f),coat,opponentRoot);
-        var right=Prim(PrimitiveType.Capsule,new Vector3(4.45f,.15f,9.05f),new Vector3(.38f,1.15f,.38f),coat,opponentRoot);
-        left.localRotation=Quaternion.Euler(0,0,-13); right.localRotation=Quaternion.Euler(0,0,13);
-        Prim(PrimitiveType.Cube,new Vector3(3.5f,1.08f,9.47f),new Vector3(.42f,.08f,.08f),eye,opponentRoot);
+        opponentRoot=new GameObject("ProceduralHumanBoss").transform;
+        opponentRoot.SetParent(gameWorld,false);
+        Color coat=endless?new Color(.1f,.12f,.19f):new Color(.16f,.055f,.12f);
+        Color trim=new Color(.68f,.42f,.18f);
+        Color skin=new Color(.63f,.39f,.27f);
+        Color hair=new Color(.055f,.035f,.04f);
+        // Сидящий человек за столом: корпус, воротник, голова и отдельные черты лица.
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,.82f,10.2f),new Vector3(1.45f,1.55f,.72f),coat,opponentRoot);
+        Prim(PrimitiveType.Capsule,new Vector3(3.5f,1.76f,10.13f),new Vector3(.27f,.34f,.27f),skin,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.27f,10.04f),new Vector3(.78f,.92f,.64f),skin,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.73f,10.1f),new Vector3(.82f,.52f,.67f),hair,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(3.13f,2.36f,10.06f),new Vector3(.2f,.47f,.54f),hair,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(3.87f,2.36f,10.06f),new Vector3(.2f,.47f,.54f),hair,opponentRoot);
+        // Лицо направлено к шахматной доске и камере.
+        Prim(PrimitiveType.Sphere,new Vector3(3.5f,2.08f,9.48f),new Vector3(.13f,.12f,.13f),skin,opponentRoot);
+        Color white=new Color(.86f,.79f,.68f);
+        for(int side=-1;side<=1;side+=2) {
+            float ex=3.5f+side*.19f;
+            Prim(PrimitiveType.Sphere,new Vector3(ex,2.34f,9.46f),new Vector3(.105f,.07f,.035f),white,opponentRoot);
+            Prim(PrimitiveType.Sphere,new Vector3(ex,2.34f,9.425f),new Vector3(.045f,.055f,.025f),new Color(.11f,.07f,.055f),opponentRoot);
+            var brow=Prim(PrimitiveType.Cube,new Vector3(ex,2.47f,9.46f),new Vector3(.22f,.045f,.07f),hair,opponentRoot);
+            brow.localRotation=Quaternion.Euler(0,0,side*8);
+            Prim(PrimitiveType.Cube,new Vector3(3.5f+side*.53f,1.83f,10.08f),new Vector3(.18f,.28f,.2f),skin,opponentRoot);
+        }
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,1.91f,9.48f),new Vector3(.36f,.055f,.04f),hair,opponentRoot);
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,1.69f,9.47f),new Vector3(.31f,.045f,.045f),new Color(.16f,.045f,.045f),opponentRoot);
+        // Воротник, жилет, пуговицы и рукава.
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,1.53f,9.78f),new Vector3(.72f,.35f,.16f),trim,opponentRoot);
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,.87f,9.79f),new Vector3(.38f,1.05f,.12f),new Color(.055f,.035f,.055f),opponentRoot);
+        for(int i=0;i<3;i++) Prim(PrimitiveType.Sphere,new Vector3(3.5f,1.18f-i*.24f,9.69f),new Vector3(.055f,.055f,.035f),trim,opponentRoot);
+        // Руки лежат на столе по обе стороны от доски.
+        var left=Prim(PrimitiveType.Capsule,new Vector3(2.82f,1.12f,9.73f),new Vector3(.3f,.78f,.31f),coat,opponentRoot);
+        left.localRotation=Quaternion.Euler(0,0,-28);
+        var right=Prim(PrimitiveType.Capsule,new Vector3(4.18f,1.12f,9.73f),new Vector3(.3f,.78f,.31f),coat,opponentRoot);
+        right.localRotation=Quaternion.Euler(0,0,28);
+        Prim(PrimitiveType.Sphere,new Vector3(2.7f,.44f,8.92f),new Vector3(.23f,.13f,.28f),skin,opponentRoot);
+        Prim(PrimitiveType.Sphere,new Vector3(4.3f,.44f,8.92f),new Vector3(.23f,.13f,.28f),skin,opponentRoot);
+        // Кресло с высокой спинкой и металлическими заклёпками.
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,.5f,11.42f),new Vector3(2.05f,2.8f,.42f),new Color(.055f,.035f,.055f),opponentRoot);
+        for(int side=-1;side<=1;side+=2) {
+            Prim(PrimitiveType.Sphere,new Vector3(3.5f+side*.8f,1.45f,11.18f),new Vector3(.09f,.09f,.07f),trim,opponentRoot);
+        }
     }
     void Anim(string n) { if (enemy) enemy.SetTrigger(n); }
+
+
+    Texture2D UiTexture(Color c) {
+        var t=new Texture2D(1,1,TextureFormat.RGBA32,false);
+        t.SetPixel(0,0,c); t.Apply(); t.hideFlags=HideFlags.HideAndDontSave;
+        return t;
+    }
+
+    void BuildMenuStyles() {
+        uiPanelTexture=UiTexture(new Color(.025f,.018f,.045f,.94f));
+        uiButtonTexture=UiTexture(new Color(.09f,.055f,.14f,.95f));
+        uiHoverTexture=UiTexture(new Color(.19f,.09f,.27f,.98f));
+        uiAccentTexture=UiTexture(new Color(.18f,.48f,.55f,.98f));
+        uiDisabledTexture=UiTexture(new Color(.035f,.035f,.05f,.85f));
+        Font font=Resources.GetBuiltinResource<Font>("Arial.ttf");
+        menuTitleStyle=new GUIStyle { font=font,fontSize=58,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,normal={textColor=new Color(.91f,.82f,.68f)} };
+        menuSubStyle=new GUIStyle { font=font,fontSize=23,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.62f,.86f,.91f)} };
+        menuSmallStyle=new GUIStyle { font=font,fontSize=17,alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.77f,.76f,.82f)} };
+        menuButtonStyle=new GUIStyle { font=font,fontSize=22,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(24,16,10,10) };
+        menuButtonStyle.normal.background=uiButtonTexture;
+        menuButtonStyle.hover.background=uiHoverTexture;
+        menuButtonStyle.active.background=uiAccentTexture;
+        menuButtonStyle.normal.textColor=new Color(.9f,.88f,.95f);
+        menuButtonStyle.hover.textColor=Color.white;
+        menuDisabledStyle=new GUIStyle(menuButtonStyle);
+        menuDisabledStyle.normal.background=uiDisabledTexture;
+        menuDisabledStyle.normal.textColor=new Color(.35f,.34f,.4f);
+    }
+
+    void BuildMenuEnvironment(MenuPage page) {
+        if(menuWorld) Destroy(menuWorld.gameObject);
+        menuWorld=new GameObject("FrontEndEnvironment").transform;
+        menuDoorPivots.Clear();
+        RenderSettings.fog=true;
+        RenderSettings.fogMode=FogMode.Linear;
+        RenderSettings.fogColor=new Color(.025f,.018f,.045f);
+        RenderSettings.fogStartDistance=13;
+        RenderSettings.fogEndDistance=36;
+        RenderSettings.ambientLight=new Color(.28f,.22f,.38f);
+
+        Color floor=new Color(.035f,.03f,.055f);
+        Color stone=new Color(.085f,.07f,.11f);
+        Color trim=new Color(.27f,.16f,.34f);
+        Color gold=new Color(.72f,.48f,.19f);
+        Prim(PrimitiveType.Cube,new Vector3(5.5f,-1.15f,7),new Vector3(28,.45f,48),floor,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(-8,4,8),new Vector3(.65f,12,38),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(19,4,8),new Vector3(.65f,12,38),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(5.5f,9,25),new Vector3(28,.55f,.6f),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(5.5f,3.8f,26),new Vector3(28,10,.7f),stone,menuWorld);
+        for(int i=0;i<7;i++) {
+            float z=-5+i*4.5f;
+            foreach(float x in new[]{-5.8f,16.8f}) {
+                Prim(PrimitiveType.Cube,new Vector3(x,2.1f,z),new Vector3(1.1f,6.6f,1.2f),stone,menuWorld);
+                Prim(PrimitiveType.Cube,new Vector3(x,5.55f,z),new Vector3(1.55f,.28f,1.55f),trim,menuWorld);
+                Prim(PrimitiveType.Cube,new Vector3(x,.0f,z),new Vector3(1.45f,.3f,1.45f),trim,menuWorld);
+            }
+            Prim(PrimitiveType.Cube,new Vector3(5.5f,-.89f,z),new Vector3(25,.035f,.035f),new Color(.12f,.08f,.16f),menuWorld);
+        }
+        for(int i=0;i<28;i++) {
+            float x=-6.5f+(i%7)*4f;
+            float z=-3+(i/7)*7f;
+            Prim(PrimitiveType.Cube,new Vector3(x,-.89f,z),new Vector3(.045f,.04f,3.7f),new Color(.13f,.08f,.17f),menuWorld);
+        }
+        // Тусклые фонари и световые частицы создают глубину коридора.
+        for(int i=0;i<5;i++) {
+            float z=-1+i*5.2f;
+            var orb=Prim(PrimitiveType.Sphere,new Vector3(i%2==0?-4.8f:15.8f,4.7f,z),new Vector3(.2f,.55f,.2f),new Color(.35f,.12f,.62f),menuWorld);
+            var light=new GameObject("PurpleLantern").AddComponent<Light>();
+            light.transform.SetParent(menuWorld,false);
+            light.type=LightType.Point; light.color=new Color(.42f,.19f,.82f); light.range=9; light.intensity=2.2f;
+            light.transform.position=orb.position;
+        }
+        for(int i=0;i<35;i++) {
+            float x=-3.5f+(i*1.73f)%18f;
+            float y=.15f+(i%5)*.72f;
+            float z=-1+(i*2.9f)%23f;
+            var dust=Prim(PrimitiveType.Sphere,new Vector3(x,y,z),Vector3.one*(.025f+(i%3)*.012f),i%2==0?new Color(.34f,.18f,.52f):new Color(.48f,.34f,.19f),menuWorld);
+        }
+
+        if(page==MenuPage.Main || page==MenuPage.Settings) {
+            BuildDoor(new Vector3(8.7f,1.15f,17f),3.7f,4.3f,new Color(.28f,.12f,.39f),"THE LAST MOVE",false);
+        } else if(page==MenuPage.ModeSelect) {
+            BuildDoor(new Vector3(3.1f,1.15f,16f),3.1f,4.1f,new Color(.13f,.42f,.49f),"STORY",false);
+            BuildDoor(new Vector3(10.2f,1.15f,16f),3.1f,4.1f,new Color(.43f,.22f,.55f),"ENDLESS",false);
+        } else {
+            for(int i=0;i<StoryRoomCount;i++) {
+                float x=.15f+i*3.65f;
+                BuildDoor(new Vector3(x,1.15f,15.5f),2.65f,4.0f,i==0?new Color(.2f,.48f,.56f):new Color(.08f,.075f,.1f),"ROOM "+(i+1),i>0);
+            }
+        }
+    }
+
+    void BuildDoor(Vector3 center,float width,float height,Color glow,string label,bool locked) {
+        Color frame=locked?new Color(.09f,.085f,.11f):new Color(.24f,.16f,.3f);
+        float side=.27f;
+        Prim(PrimitiveType.Cube,center+new Vector3(-width*.5f-side*.5f,height*.5f,0),new Vector3(side,height+.35f,.42f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(width*.5f+side*.5f,height*.5f,0),new Vector3(side,height+.35f,.42f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(0,height+.12f,0),new Vector3(width+.75f,.3f,.48f),frame,menuWorld);
+        var hinge=new GameObject("DoorHinge_"+label).transform;
+        hinge.SetParent(menuWorld,false);
+        hinge.localPosition=new Vector3(center.x-width*.5f,center.y-height*.5f,center.z);
+        var leaf=Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,0),new Vector3(width,height,.22f),locked?new Color(.035f,.035f,.045f):glow*.42f,hinge);
+        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,-.13f),new Vector3(width*.78f,height*.78f,.035f),locked?new Color(.045f,.045f,.055f):glow*.58f,hinge);
+        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,-.17f),new Vector3(.06f,height*.62f,.045f),locked?frame:glow,hinge);
+        Prim(PrimitiveType.Sphere,new Vector3(width*.84f,height*.5f,-.24f),new Vector3(.13f,.16f,.12f),new Color(.72f,.5f,.22f),hinge);
+        Prim(PrimitiveType.Cube,new Vector3(center.x,center.y-height*.5f-.16f,center.z),new Vector3(width+.65f,.3f,.9f),frame,menuWorld);
+        var text=new GameObject("DoorTitle").AddComponent<TextMesh>();
+        text.text=locked?"ЗАПЕРТО":label;
+        text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.fontSize=48; text.characterSize=.075f; text.anchor=TextAnchor.MiddleCenter; text.alignment=TextAlignment.Center;
+        text.color=locked?new Color(.3f,.29f,.33f):new Color(.84f,.76f,.62f);
+        text.transform.SetParent(menuWorld,false);
+        text.transform.localPosition=new Vector3(center.x,center.y+.1f,center.z-.32f);
+        text.transform.localRotation=Quaternion.Euler(0,180,0);
+        menuDoorPivots.Add(hinge);
+        if(!locked) {
+            var glowLight=new GameObject("DoorGlow").AddComponent<Light>();
+            glowLight.transform.SetParent(menuWorld,false);
+            glowLight.type=LightType.Point; glowLight.color=glow; glowLight.range=6; glowLight.intensity=.9f;
+            glowLight.transform.position=new Vector3(center.x,center.y,center.z-1.1f);
+        }
+    }
+
+    void SetMenuPage(MenuPage page) {
+        menuPage=page;
+        doorOpening=false;
+        BuildMenuEnvironment(page);
+        camPos=new Vector3(5.5f,4.2f,-18f);
+        camLook=new Vector3(5.5f,2.1f,13.5f);
+    }
+
+    string CardDescription(int type) {
+        switch(type) {
+            case 0:return "После обычного хода можно сделать ещё один ход подряд.";
+            case 1:return "Уничтожает выбранную пешку, коня, слона или ладью. Король защищён.";
+            case 2:return "Противник пропустит свой следующий ход.";
+            case 3:return "Перемещает вашу фигуру на свободную клетку. Не наносит взятий.";
+            case 4:return "Возвращает пешку на свободную стартовую клетку.";
+            case 5:return "Защищает выбранную фигуру от следующего взятия.";
+            case 6:return "Следующее взятие принесёт две карты вместо одной.";
+            default:return "Превращает выбранную пешку в ферзя.";
+        }
+    }
+
+    bool FrontButton(Rect r,string text,bool enabled=true) {
+        GUI.enabled=enabled;
+        bool pressed=GUI.Button(r,text,enabled?menuButtonStyle:menuDisabledStyle);
+        GUI.enabled=true;
+        return pressed;
+    }
+
+    void DrawFrontEnd() {
+        GUI.color=Color.white;
+        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),uiPanelTexture);
+        float sx=Screen.width/1600f, sy=Screen.height/900f;
+        float px=48*sx, py=52*sy, pw=490*sx, ph=796*sy;
+        GUI.DrawTexture(new Rect(px,py,pw,ph),uiPanelTexture);
+        GUI.DrawTexture(new Rect(px,py,5*sx,ph),uiAccentTexture);
+
+        if(menuPage==MenuPage.Main) {
+            GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,82*sy),"CHESS ROGUE",menuTitleStyle);
+            GUI.Label(new Rect(px+40*sx,py+139*sy,pw-80*sx,36*sy),"THE LAST MOVE",menuSubStyle);
+            GUI.Label(new Rect(px+40*sx,py+205*sy,pw-80*sx,66*sy),"Каждая взятая фигура может изменить правила этой дуэли.",menuSmallStyle);
+            float bx=px+36*sx, bw=pw-72*sx, bh=62*sy, gap=17*sy, by=py+334*sy;
+            if(FrontButton(new Rect(bx,by,bw,bh),"НОВАЯ ИГРА")) { continueStory=false; SetMenuPage(MenuPage.ModeSelect); }
+            bool canContinue=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>0;
+            if(FrontButton(new Rect(bx,by+(bh+gap),bw,bh),"ПРОДОЛЖИТЬ",canContinue)) { continueStory=true; SetMenuPage(MenuPage.StoryRooms); }
+            if(FrontButton(new Rect(bx,by+2*(bh+gap),bw,bh),"НАСТРОЙКИ")) SetMenuPage(MenuPage.Settings);
+            if(FrontButton(new Rect(bx,by+3*(bh+gap),bw,bh),"ВЫЙТИ ИЗ ИГРЫ")) Application.Quit();
+            GUI.Label(new Rect(px+40*sx,py+ph-78*sy,pw-80*sx,30*sy),"ОДИН СТОЛ. ЧЕТЫРЕ ДВЕРИ. НИКАКИХ ГАРАНТИЙ.",menuSmallStyle);
+        }
+        else if(menuPage==MenuPage.ModeSelect) {
+            GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,75*sy),"ВЫБЕРИ ПУТЬ",menuTitleStyle);
+            GUI.Label(new Rect(px+40*sx,py+150*sy,pw-80*sx,80*sy),"Две двери. Два способа проверить, насколько далеко ты дойдёшь.",menuSmallStyle);
+            if(FrontButton(new Rect(px+36*sx,py+330*sy,pw-72*sx,68*sy),"СЮЖЕТ  ›")) SetMenuPage(MenuPage.StoryRooms);
+            if(FrontButton(new Rect(px+36*sx,py+420*sy,pw-72*sx,68*sy),"БЕСКОНЕЧНАЯ ИГРА  ›")) StartCoroutine(EnterEndlessDoor());
+            if(FrontButton(new Rect(px+36*sx,py+ph-105*sy,pw-72*sx,56*sy),"НАЗАД")) SetMenuPage(MenuPage.Main);
+        }
+        else if(menuPage==MenuPage.StoryRooms) {
+            GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,75*sy),"ЧЕТЫРЕ КОМНАТЫ",menuTitleStyle);
+            GUI.Label(new Rect(px+40*sx,py+150*sy,pw-80*sx,85*sy),"Ключей не будет. Сейчас открыта только первая дверь. За ней ждёт первый босс.",menuSmallStyle);
+            float bx=px+36*sx, bw=pw-72*sx, bh=60*sy;
+            if(FrontButton(new Rect(bx,py+310*sy,bw,bh),"I   ПЕРВЫЙ БОСС  ›")) StartCoroutine(EnterStoryDoor());
+            for(int i=1;i<StoryRoomCount;i++)
+                GUI.Label(new Rect(bx,py+(310+i*78)*sy,bw,bh),"0"+(i+1)+"   ЗАПЕРТО",menuDisabledStyle);
+            if(FrontButton(new Rect(bx,py+ph-105*sy,bw,56*sy),"НАЗАД")) SetMenuPage(MenuPage.ModeSelect);
+        }
+        else {
+            GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,75*sy),"НАСТРОЙКИ",menuTitleStyle);
+            GUI.Label(new Rect(px+40*sx,py+190*sy,pw-80*sx,35*sy),"ГРОМКОСТЬ",menuSubStyle);
+            float vol=AudioListener.volume;
+            float next=GUI.HorizontalSlider(new Rect(px+40*sx,py+242*sy,pw-85*sx,26*sy),vol,0,1);
+            if(Mathf.Abs(next-vol)>.001f) { AudioListener.volume=next; PlayerPrefs.SetFloat("CHESS_ROGUE_VOLUME",next); }
+            GUI.Label(new Rect(px+40*sx,py+300*sy,pw-80*sx,35*sy),"КАЧЕСТВО ГРАФИКИ",menuSubStyle);
+            int quality=QualitySettings.GetQualityLevel();
+            if(FrontButton(new Rect(px+36*sx,py+350*sy,pw-72*sx,58*sy),"УРОВЕНЬ: "+QualitySettings.names[quality]+"  ›")) {
+                int nextQuality=(quality+1)%QualitySettings.names.Length;
+                QualitySettings.SetQualityLevel(nextQuality,true);
+                PlayerPrefs.SetInt("CHESS_ROGUE_QUALITY",nextQuality);
+            }
+            if(FrontButton(new Rect(px+36*sx,py+ph-105*sy,pw-72*sx,56*sy),"НАЗАД")) SetMenuPage(MenuPage.Main);
+        }
+        GUI.color=Color.white;
+        if(menuPage==MenuPage.ModeSelect) {
+            GUI.Label(new Rect(610*sx,260*sy,800*sx,60*sy),"ВЫБЕРИ ДВЕРЬ",menuSubStyle);
+            GUI.Label(new Rect(610*sx,330*sy,370*sx,110*sy),"СЮЖЕТ\nЧетыре комнаты. Первый босс уже ждёт.",menuSmallStyle);
+            GUI.Label(new Rect(1050*sx,330*sy,420*sx,110*sy),"БЕСКОНЕЧНАЯ ИГРА\nОдна дуэль за другой. Сложность растёт.",menuSmallStyle);
+        }
+        if(menuPage==MenuPage.StoryRooms) {
+            GUI.Label(new Rect(590*sx,250*sy,900*sx,70*sy),"ПЕРВАЯ ДВЕРЬ ОТКРЫТА",menuSubStyle);
+            for(int i=0;i<StoryRoomCount;i++) {
+                float x=(590+i*225)*sx;
+                GUI.DrawTexture(new Rect(x,330*sy,205*sx,195*sy),i==0?uiHoverTexture:uiDisabledTexture);
+                GUI.Label(new Rect(x+16*sx,350*sy,175*sx,48*sy),"КОМНАТА 0"+(i+1),menuSubStyle);
+                GUI.Label(new Rect(x+16*sx,408*sy,175*sx,70*sy),i==0?"СМОТРИТЕЛЬ\nДоступна":"ЗАПЕРТО\nКонтент закрыт",menuSmallStyle);
+            }
+        }
+    }
+
+    IEnumerator RotateDoor(int index) {
+        doorOpening=true;
+        if(index>=0 && index<menuDoorPivots.Count) {
+            Transform hinge=menuDoorPivots[index];
+            for(float t=0;t<1;t+=Time.deltaTime*1.25f) {
+                hinge.localRotation=Quaternion.Euler(0,-95*Mathf.SmoothStep(0,1,t),0);
+                yield return null;
+            }
+            hinge.localRotation=Quaternion.Euler(0,-95,0);
+        }
+        doorOpening=false;
+    }
+
+    IEnumerator EnterStoryDoor() {
+        if(doorOpening) yield break;
+        yield return RotateDoor(0);
+        StartMatch(false,!continueStory);
+    }
+
+    IEnumerator EnterEndlessDoor() {
+        if(doorOpening) yield break;
+        yield return RotateDoor(1);
+        StartMatch(true,true);
+    }
+
+    void StartMatch(bool endlessMode,bool freshStory) {
+        endless=endlessMode;
+        if(freshStory) victories=0;
+        else victories=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0);
+        if(endless) victories=0;
+        pos=Pos.Start(); sel=card=-1; extra=false; busy=false;
+        freezeNext=shieldNext=furyNext=false; shieldSquare=-1;
+        hand.Clear(); hand.Add(0); hand.Add(1);
+        cardsOpen=false; hoverCard=-1;
+        for(int i=0;i<cards.Length;i++) cSetActive(i);
+        if(menuWorld) menuWorld.gameObject.SetActive(false);
+        gameWorld.gameObject.SetActive(true);
+        menu=false; msg=endless?"Выживайте как можно дольше":"Первый босс ждёт вашего хода"; engine="";
+        CreateOpponent();
+        camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
+        Redraw(); Show();
+    }
+
+
 
     void Redraw() {
         for (int i=0;i<64;i++) {
@@ -144,7 +457,7 @@ public class Game : MonoBehaviour {
             pieces[i]=null;
             int k=Mathf.Abs(pos.B[i]); if (k==0) continue;
             var c=pos.B[i]>0 ? new Color(.45f,.85f,1f) : new Color(.13f,.08f,.22f);
-            var root=pieces[i]=new GameObject("Piece").transform; root.position=At(i);
+            var root=pieces[i]=new GameObject("Piece").transform; root.SetParent(gameWorld,false); root.position=At(i);
             var body=new GameObject("Mesh",typeof(MeshFilter),typeof(MeshRenderer)).transform; body.SetParent(root,false);
             body.GetComponent<MeshFilter>().sharedMesh=meshes[k]??=Pieces.Make(k);
             body.GetComponent<Renderer>().sharedMaterial=tiles[0].GetComponent<Renderer>().sharedMaterial; Paint(body,c);
@@ -159,14 +472,14 @@ public class Game : MonoBehaviour {
         float k=1-Mathf.Exp(-3*Time.deltaTime);
         cam.transform.position=Vector3.Lerp(cam.transform.position,camPos,k);
         look=Vector3.Lerp(look,camLook,k); cam.transform.LookAt(look);
-        if (opponentRoot) opponentRoot.localPosition=new Vector3(0,Mathf.Sin(Time.time*1.2f)*.025f,0);
+        if (opponentRoot) opponentRoot.localPosition=new Vector3(0,Mathf.Sin(Time.time*1.2f)*.018f,0);
         for (int i=0;i<cards.Length;i++) {
             if (i==playing) continue;
             cSetActive(i);
-            var c=cards[i]; bool up=card==i;
-            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.05f-2.1f,up?-2.55f:-3.35f,up?4.6f:5),k*3);
+            var c=cards[i]; bool up=card==i || hoverCard==i;
+            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.05f-2.1f,up?-2.45f:-3.35f,up?4.45f:5),k*3);
             c.localRotation=Quaternion.Slerp(c.localRotation,Quaternion.Euler(0,0,up?0:7-14*i),k*3);
-            c.localScale=Vector3.Lerp(c.localScale,Vector3.one*(up?1.25f:1),k*3);
+            c.localScale=Vector3.Lerp(c.localScale,Vector3.one*(up?1.18f:1),k*3);
         }
     }
     IEnumerator PlayCard(int i) {
@@ -187,8 +500,13 @@ public class Game : MonoBehaviour {
     }
 
     void Update() {
-        if (menu || busy || !Input.GetMouseButtonDown(0)) return;
-        if (pos.Result()!=null) return;
+        if (menu || busy) return;
+        hoverCard=-1;
+        if(cardsOpen && Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hoverHit)) {
+            for(int i=0;i<cards.Length;i++)
+                if(i<hand.Count && hoverHit.transform.IsChildOf(cards[i])) { hoverCard=i; break; }
+        }
+        if (!Input.GetMouseButtonDown(0) || pos.Result()!=null) return;
         if (!Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hit)) return;
         for (int i=0;i<cards.Length;i++) if (i<hand.Count && hit.transform.parent==cards[i]) { TapCard(i); return; }
         int x=Mathf.RoundToInt(hit.point.x), z=Mathf.RoundToInt(hit.point.z);
@@ -238,7 +556,7 @@ public class Game : MonoBehaviour {
     }
 
     void cSetActive(int i) {
-        bool active=i<hand.Count;
+        bool active=cardsOpen && i<hand.Count;
         if(cards[i].gameObject.activeSelf!=active) cards[i].gameObject.SetActive(active);
         if(active && cardTexts[i]) cardTexts[i].text=CardNames[hand[i]];
     }
@@ -318,25 +636,18 @@ public class Game : MonoBehaviour {
             } else yield return Slide(chosen);
         }
         msg=pos.Result() ?? (pos.InCheck(true) ? "Шах!" : "Ваш ход");
-        if (msg.Contains("Победа")) { Anim("Lose"); victories++; }
+        if (msg.Contains("Победа")) {
+            Anim("Lose"); victories++;
+            if(!endless) PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",Mathf.Max(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0),victories));
+            PlayerPrefs.Save();
+        }
         Show(); busy=false;
     }
 
     void OnGUI() {
         GUI.skin.label.fontSize=Screen.width/24;
         GUI.skin.label.alignment=TextAnchor.UpperCenter;
-        if (menu) {
-            GUI.color=new Color(.035f,.025f,.025f,.97f);
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-            GUI.color=new Color(.9f,.76f,.58f);
-            GUI.Label(new Rect(0,Screen.height*.16f,Screen.width,Screen.height*.12f),"CHESS ROGUE");
-            GUI.color=Color.white;
-            GUI.Label(new Rect(0,Screen.height*.29f,Screen.width,Screen.height*.08f),"ПОСЛЕДНИЙ ХОД");
-            float x=Screen.width*.12f, w=Screen.width*.76f;
-            if (GUI.Button(new Rect(x,Screen.height*.52f,w,Screen.height*.1f),"СЮЖЕТ")) { endless=false; menu=false; msg="Первый соперник ждёт вас"; if (!enemy) CreateOpponent(); }
-            if (GUI.Button(new Rect(x,Screen.height*.66f,w,Screen.height*.1f),"БЕСКОНЕЧНЫЙ РЕЖИМ")) { endless=true; victories=0; menu=false; msg="Выживайте как можно дольше"; if (!enemy) CreateOpponent(); }
-            return;
-        }
+        if (menu) { DrawFrontEnd(); return; }
         if (pos.Result()!=null) {
             GUI.color=new Color(.03f,.02f,.02f,.96f);
             GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
@@ -366,6 +677,24 @@ public class Game : MonoBehaviour {
         }
         if (Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
-        GUI.Label(new Rect(0,Screen.height*.05f,Screen.width,Screen.height*.2f),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • ПОСЛЕДНИЙ ХОД")+"\nСОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:Mathf.Min(victories,opponentNames.Length-1)]+"\nПОБЕД: "+victories+"\n"+msg+"\n"+engine);
+        GUI.Label(new Rect(20,18,Screen.width-40,120),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА I")+"
+СОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:Mathf.Min(victories,opponentNames.Length-1)]+"   •   ПОБЕД: "+victories+"
+"+msg+"   "+engine,menuSmallStyle);
+        if(GUI.Button(new Rect(Screen.width-210,Screen.height-82,180,52),"КАРТЫ  ["+hand.Count+"]",menuButtonStyle)) {
+            cardsOpen=!cardsOpen; card=-1;
+            for(int i=0;i<cards.Length;i++) cSetActive(i);
+        }
+        if(hoverCard>=0 && hoverCard<hand.Count) {
+            int type=hand[hoverCard];
+            GUI.DrawTexture(new Rect(Screen.width-430,Screen.height-240,390,125),uiPanelTexture);
+            GUI.Label(new Rect(Screen.width-410,Screen.height-230,350,35),CardNames[type].Replace("\n"," "),menuSubStyle);
+            GUI.Label(new Rect(Screen.width-410,Screen.height-190,350,70),CardDescription(type),menuSmallStyle);
+        }
+        if(GUI.Button(new Rect(24,Screen.height-76,150,48),"МЕНЮ",menuButtonStyle)) {
+            menu=true; menuPage=MenuPage.Main;
+            gameWorld.gameObject.SetActive(false);
+            BuildMenuEnvironment(MenuPage.Main);
+            camPos=new Vector3(5.5f,4.2f,-18f); camLook=new Vector3(5.5f,2.1f,13.5f);
+        }
     }
 }
