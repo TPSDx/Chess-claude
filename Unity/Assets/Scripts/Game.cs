@@ -10,9 +10,9 @@ public class Game : MonoBehaviour {
     int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories; string msg="Ваш ход";
     readonly List<int> hand = new List<int>{0,1};
     readonly TextMesh[] cardTexts = new TextMesh[5];
-    bool freezeNext, shieldNext;
+    bool freezeNext, shieldNext, furyNext;
     int shieldSquare=-1;
-    static readonly string[] CardNames={"ДВОЙНОЙ\nХОД","МОЛОТ","ЗАМОРОЗКА","ТЕЛЕПОРТ","ВОЗРОЖДЕНИЕ","ЩИТ"};
+    static readonly string[] CardNames={"ДВОЙНОЙ\nХОД","МОЛОТ","ЗАМОРОЗКА","ТЕЛЕПОРТ","ВОЗРОЖДЕНИЕ","ЩИТ","ЯРОСТЬ","ПЕРЕРОЖДЕНИЕ"};
     Camera cam;
     Transform opponentRoot;
     readonly string[] opponentNames={"Смотритель","Механик","Старый шахтёр","Карточный шулер","Хозяин клуба"};
@@ -206,6 +206,10 @@ public class Game : MonoBehaviour {
             if (pos.B[sq]>0) { shieldSquare=sq; shieldNext=true; ConsumeCard(card); sel=-1; msg="Щит установлен"; Show(); }
             return;
         }
+        if (card>=0 && hand[card]==7) {
+            if (pos.B[sq]==1) { pos.B[sq]=5; ConsumeCard(card); card=-1; Redraw(); Show(); msg="Пешка переродилась в ферзя"; StartCoroutine(Enemy()); }
+            return;
+        }
         var moves=pos.Legal(); int j=moves.FindIndex(m=>m.From==sel&&m.To==sq);
         if (j>=0) StartCoroutine(Turn(moves[j]));
         else { card=-1; sel=pos.B[sq]>0?sq:-1; Show(); }
@@ -228,6 +232,8 @@ public class Game : MonoBehaviour {
             card=-1;
         }
         else if (type==5) msg="Выберите свою фигуру для защиты";
+        else if (type==6) { furyNext=true; StartCoroutine(PlayCard(slot)); ConsumeCard(slot); card=-1; msg="Ярость: следующее взятие даст две карты"; }
+        else if (type==7) msg="Выберите свою пешку для превращения в ферзя";
         Show();
     }
 
@@ -244,9 +250,11 @@ public class Game : MonoBehaviour {
         for(int i=0;i<cards.Length;i++) cSetActive(i);
     }
 
-    void GainCard() {
+    void GainCard(int capturedValue) {
         if(hand.Count>=cards.Length) { msg="Рука полна — награда потеряна"; return; }
-        int[] pool={0,1,2,3,4,5};
+        int[] pool = capturedValue>=5 ? new[]{0,2,3,4,5,6,7,7}
+            : capturedValue>=3 ? new[]{0,1,2,3,4,5,6,7}
+            : new[]{0,1,1,2,4,5,6};
         int type=pool[Random.Range(0,pool.Length)];
         hand.Add(type);
         for(int i=0;i<cards.Length;i++) cSetActive(i);
@@ -268,9 +276,14 @@ public class Game : MonoBehaviour {
             if (victim) victim.localScale=Vector3.one*(1-t);
             yield return null;
         }
-        bool captured=pos.B[m.To]!=0 || (Mathf.Abs(pos.B[m.From])==1 && m.To==pos.Ep);
+        int capturedValue=Mathf.Abs(pos.B[m.To]);
+        if(Mathf.Abs(pos.B[m.From])==1 && m.To==pos.Ep) capturedValue=1;
+        bool captured=capturedValue>0;
         pos=pos.Make(m); sel=card=-1; Redraw(); Show();
-        if(captured) GainCard();
+        if(captured) {
+            GainCard(capturedValue);
+            if(furyNext) { furyNext=false; GainCard(capturedValue); }
+        }
     }
 
     IEnumerator Turn(Move m) {
