@@ -5,9 +5,14 @@ using UnityEngine;
 public class Game : MonoBehaviour {
     const int Depth = 3; // сложность ИИ
     Pos pos = Pos.Start();
-    readonly Transform[] pieces = new Transform[64], tiles = new Transform[64], cards = new Transform[2];
+    readonly Transform[] pieces = new Transform[64], tiles = new Transform[64], cards = new Transform[5];
     readonly Dictionary<Color,Material> mats = new();
     int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories; string msg="Ваш ход";
+    readonly List<int> hand = new List<int>{0,1};
+    readonly TextMesh[] cardTexts = new TextMesh[5];
+    bool freezeNext, shieldNext;
+    int shieldSquare=-1;
+    static readonly string[] CardNames={"ДВОЙНОЙ\nХОД","МОЛОТ","ЗАМОРОЗКА","ТЕЛЕПОРТ","ВОЗРОЖДЕНИЕ","ЩИТ"};
     Camera cam;
     Transform opponentRoot;
     readonly string[] opponentNames={"Смотритель","Механик","Старый шахтёр","Карточный шулер","Хозяин клуба"};
@@ -65,16 +70,16 @@ public class Game : MonoBehaviour {
         for (int i=0;i<64;i++) tiles[i]=Prim(PrimitiveType.Cube,At(i)+Vector3.down*.1f,new Vector3(1,.2f,1),TileColor(i));
         Scenery();
         var font=Resources.GetBuiltinResource<Font>("Arial.ttf");
-        string[] names={"ДВОЙНОЙ\nХОД","МОЛОТОК"};
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<cards.Length;i++) {
             var c=cards[i]=new GameObject("Card").transform; c.SetParent(cam.transform,false);
-            c.localPosition=new Vector3(i*1.5f-.75f,-3.2f,5);
-            Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(1.3f,1.8f,.02f),new Color(.12f,.035f,.24f),c);
-            var t=new GameObject("Text").AddComponent<TextMesh>(); t.transform.SetParent(c,false);
+            c.localPosition=new Vector3(i*1.05f-2.1f,-3.35f,5);
+            Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(.92f,1.35f,.025f),new Color(.12f,.035f,.24f),c);
+            var t=cardTexts[i]=new GameObject("Text").AddComponent<TextMesh>(); t.transform.SetParent(c,false);
             t.transform.localPosition=new Vector3(0,0,-.05f);
             t.font=font; t.GetComponent<Renderer>().sharedMaterial=font.material;
-            t.text=names[i]; t.anchor=TextAnchor.MiddleCenter; t.alignment=TextAlignment.Center;
-            t.fontSize=48; t.characterSize=.04f;
+            t.text=i<hand.Count?CardNames[hand[i]]:""; t.anchor=TextAnchor.MiddleCenter; t.alignment=TextAlignment.Center;
+            t.fontSize=34; t.characterSize=.04f;
+            c.gameObject.SetActive(i<hand.Count);
         }
         Redraw();
     }
@@ -155,10 +160,11 @@ public class Game : MonoBehaviour {
         cam.transform.position=Vector3.Lerp(cam.transform.position,camPos,k);
         look=Vector3.Lerp(look,camLook,k); cam.transform.LookAt(look);
         if (opponentRoot) opponentRoot.localPosition=new Vector3(0,Mathf.Sin(Time.time*1.2f)*.025f,0);
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<cards.Length;i++) {
             if (i==playing) continue;
+            cSetActive(i);
             var c=cards[i]; bool up=card==i;
-            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.3f-.65f,up?-2.4f:-3.3f,up?4.6f:5),k*3);
+            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.05f-2.1f,up?-2.55f:-3.35f,up?4.6f:5),k*3);
             c.localRotation=Quaternion.Slerp(c.localRotation,Quaternion.Euler(0,0,up?0:7-14*i),k*3);
             c.localScale=Vector3.Lerp(c.localScale,Vector3.one*(up?1.25f:1),k*3);
         }
@@ -184,31 +190,74 @@ public class Game : MonoBehaviour {
         if (menu || busy || !Input.GetMouseButtonDown(0)) return;
         if (pos.Result()!=null) return;
         if (!Physics.Raycast(cam.ScreenPointToRay(Input.mousePosition),out var hit)) return;
-        for (int i=0;i<2;i++) if (hit.transform.parent==cards[i]) { TapCard(i); return; }
+        for (int i=0;i<cards.Length;i++) if (i<hand.Count && hit.transform.parent==cards[i]) { TapCard(i); return; }
         int x=Mathf.RoundToInt(hit.point.x), z=Mathf.RoundToInt(hit.point.z);
         if (x<0||x>7||z<0||z>7) return;
         int sq=z*8+x;
-        if (card==1) { Hammer(sq); return; }
+        if (card>=0 && hand[card]==1) { Hammer(sq); return; }
+        if (card>=0 && hand[card]==3) {
+            if (sel<0 && pos.B[sq]>0) { sel=sq; msg="Выберите пустую клетку для телепорта"; Show(); return; }
+            if (sel>=0 && pos.B[sq]==0) {
+                pos.B[sq]=pos.B[sel]; pos.B[sel]=0; ConsumeCard(card);
+                sel=-1; Redraw(); Show(); StartCoroutine(Enemy()); return;
+            }
+        }
+        if (card>=0 && hand[card]==5) {
+            if (pos.B[sq]>0) { shieldSquare=sq; shieldNext=true; ConsumeCard(card); sel=-1; msg="Щит установлен"; Show(); }
+            return;
+        }
         var moves=pos.Legal(); int j=moves.FindIndex(m=>m.From==sel&&m.To==sq);
         if (j>=0) StartCoroutine(Turn(moves[j]));
         else { card=-1; sel=pos.B[sq]>0?sq:-1; Show(); }
     }
 
     // первый тап поднимает карту, второй разыгрывает
-    void TapCard(int i) {
+    void TapCard(int slot) {
         sel=-1;
-        if (card==i) { card=-1; msg="Ваш ход"; return; }
-        card=i;
-        if (i==0) { extra=true; StartCoroutine(PlayCard(0)); card=-1; msg="Двойной ход активирован"; }
-        else msg="Выберите вражескую фигуру (кроме короля и ферзя)";
+        if (card==slot) { card=-1; msg="Ваш ход"; return; }
+        card=slot;
+        int type=hand[slot];
+        if (type==0) { extra=true; StartCoroutine(PlayCard(slot)); ConsumeCard(slot); card=-1; msg="Двойной ход активирован"; }
+        else if (type==1) msg="Выберите фигуру противника для удара";
+        else if (type==2) { freezeNext=true; StartCoroutine(PlayCard(slot)); ConsumeCard(slot); card=-1; msg="Следующий ход противника заморожен"; }
+        else if (type==3) msg="Выберите свою фигуру, затем пустую клетку";
+        else if (type==4) {
+            int target=-1; for(int f=0;f<8;f++) if(pos.B[8+f]==0){target=8+f;break;}
+            if(target>=0){pos.B[target]=1; ConsumeCard(slot); StartCoroutine(PlayCard(slot)); Redraw(); msg="Пешка возвращена на доску";}
+            else msg="Нет свободной клетки для пешки";
+            card=-1;
+        }
+        else if (type==5) msg="Выберите свою фигуру для защиты";
         Show();
     }
 
+    void cSetActive(int i) {
+        bool active=i<hand.Count;
+        if(cards[i].gameObject.activeSelf!=active) cards[i].gameObject.SetActive(active);
+        if(active && cardTexts[i]) cardTexts[i].text=CardNames[hand[i]];
+    }
+
+    void ConsumeCard(int slot) {
+        if(slot<0 || slot>=hand.Count) return;
+        hand.RemoveAt(slot);
+        if(card>=hand.Count) card=-1;
+        for(int i=0;i<cards.Length;i++) cSetActive(i);
+    }
+
+    void GainCard() {
+        if(hand.Count>=cards.Length) { msg="Рука полна — награда потеряна"; return; }
+        int[] pool={0,1,2,3,4,5};
+        int type=pool[Random.Range(0,pool.Length)];
+        hand.Add(type);
+        for(int i=0;i<cards.Length;i++) cSetActive(i);
+        msg="Получена карта: "+CardNames[type].Replace("\\n"," ");
+    }
+
     void Hammer(int sq) {
-        int k=-pos.B[sq]; card=-1;
+        int k=-pos.B[sq]; int slot=card; card=-1;
         var p=pos.Clone(); p.RemovePieceAt(sq); p.White=false;
         if (k<1 || k>4 || p.InCheck(true)) { msg="Эту фигуру нельзя разбить"; Show(); return; }
-        pos=p; extra=false; StartCoroutine(HammerFx());
+        pos=p; extra=false; ConsumeCard(slot); StartCoroutine(HammerFx());
     }
 
     IEnumerator Slide(Move m) {
@@ -219,7 +268,9 @@ public class Game : MonoBehaviour {
             if (victim) victim.localScale=Vector3.one*(1-t);
             yield return null;
         }
+        bool captured=pos.B[m.To]!=0 || (Mathf.Abs(pos.B[m.From])==1 && m.To==pos.Ep);
         pos=pos.Make(m); sel=card=-1; Redraw(); Show();
+        if(captured) GainCard();
     }
 
     IEnumerator Turn(Move m) {
@@ -237,7 +288,9 @@ public class Game : MonoBehaviour {
 
     IEnumerator Enemy() {
         busy=true;
-        if (pos.Result()==null) {
+        if (pos.Result()==null && freezeNext) {
+            freezeNext=false; msg="Противник пропустил ход";
+        } else if (pos.Result()==null) {
             msg="Соперник думает…"; Anim("Think");
             if (enemy) { camPos=new(3.5f,6,1); camLook=new(3.5f,2.5f,10.5f); }
             yield return new WaitForSeconds(.8f);
@@ -245,7 +298,11 @@ public class Game : MonoBehaviour {
             yield return fish.Think(pos,m=>best=m);
             engine=best.HasValue ? "ИИ: Stockfish" : "ИИ: запасной minimax ("+fish.Error+")";
             camPos=new(3.5f,11,-5); camLook=new(3.5f,0,3);
-            yield return Slide(best ?? pos.Best(Depth));
+            Move chosen=best ?? pos.Best(Depth);
+            if(shieldNext && chosen.To==shieldSquare) {
+                shieldNext=false; shieldSquare=-1;
+                msg="Щит отразил атаку!";
+            } else yield return Slide(chosen);
         }
         msg=pos.Result() ?? (pos.InCheck(true) ? "Шах!" : "Ваш ход");
         if (msg.Contains("Победа")) { Anim("Lose"); victories++; }
@@ -282,7 +339,7 @@ public class Game : MonoBehaviour {
                 }
                 pos=Pos.Start(); sel=card=-1; extra=false; busy=false; msg="Ваш ход"; engine="";
                 camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
-                foreach (var c in cards) c.gameObject.SetActive(true);
+                for(int i=0;i<cards.Length;i++) cSetActive(i);
                 if (!enemy) CreateOpponent();
                 Redraw(); Show();
             }
