@@ -60,9 +60,10 @@ jobs:
         run: |
           PROJECT="ChessRogue_Unity_Project"
           rm -rf "$PROJECT/Assets/_Project/Scripts" "$PROJECT/Assets/_Project/Scenes"
-          mkdir -p "$PROJECT/Assets/Scripts" "$PROJECT/Assets/Editor"
+          mkdir -p "$PROJECT/Assets/Scripts" "$PROJECT/Assets/Editor" "$PROJECT/Assets/Shaders"
           cp Unity/Assets/Scripts/*.cs "$PROJECT/Assets/Scripts/"
           cp Unity/Assets/Editor/*.cs "$PROJECT/Assets/Editor/"
+          cp Unity/Assets/Shaders/*.shader "$PROJECT/Assets/Shaders/"
 
       - name: Build Windows x86_64
         uses: game-ci/unity-builder@v4
