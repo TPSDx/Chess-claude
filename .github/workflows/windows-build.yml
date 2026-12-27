@@ -49,16 +49,21 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          path = Path("ChessRogue_Unity_Project/ProjectSettings/ProjectSettings.asset")
-          if not path.exists():
-              raise SystemExit("ProjectSettings.asset is missing from the Unity base project")
-          content = path.read_text()
           import re
-          updated, count = re.subn(r"(?m)^  activeInputHandler: .*?$", "  activeInputHandler: 2", content)
-          if count == 0:
-              raise SystemExit("Could not find activeInputHandler in ProjectSettings.asset")
-          path.write_text(updated)
-          print("Set activeInputHandler=2 (Both)")
+          path = Path("ChessRogue_Unity_Project/ProjectSettings/ProjectSettings.asset")
+          content = path.read_text()
+          if re.search(r"(?m)^  activeInputHandler:", content):
+              content = re.sub(r"(?m)^  activeInputHandler:.*$", "  activeInputHandler: 2", content)
+          else:
+              # Older Unity project templates may omit the default-valued field.
+              # PlayerSettings is the root YAML object in ProjectSettings.asset.
+              if not content.startswith("%YAML") or "PlayerSettings:" not in content:
+                  raise SystemExit("Unexpected ProjectSettings.asset format")
+              content = content.rstrip() + "\\n  activeInputHandler: 2\\n"
+          path.write_text(content)
+          if not re.search(r"(?m)^  activeInputHandler: 2$", content):
+              raise SystemExit("Failed to configure Both input backends")
+          print("Configured Active Input Handling = Both")
           PY
 
       - name: Enable Unity Animation module
