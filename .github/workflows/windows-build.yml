@@ -1,0 +1,102 @@
+name: Windows Desktop Build
+
+concurrency:
+  group: chess-rogue-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build CHESS ROGUE for Windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Unity Personal credentials
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Unity Personal requires UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD repository secrets."
+            exit 1
+          fi
+
+      - name: Download Unity project base
+        run: |
+          curl -fL "https://github.com/TPSDx/CHESS-ROGUE/releases/download/Chess/CHESS_ROGUE_Unity_v6_full.zip" -o unity-base.zip
+          unzip -q unity-base.zip
+          test -d ChessRogue_Unity_Project/Assets
+          test -d ChessRogue_Unity_Project/Packages
+          test -d ChessRogue_Unity_Project/ProjectSettings
+
+      - name: Enable Unity Animation module
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("ChessRogue_Unity_Project/Packages/manifest.json")
+          data = json.loads(path.read_text())
+          data.setdefault("dependencies", {})["com.unity.modules.animation"] = "1.0.0"
+          path.write_text(json.dumps(data, indent=2) + "\n")
+          PY
+
+      - name: Install project scripts
+        run: |
+          PROJECT="ChessRogue_Unity_Project"
+          rm -rf "$PROJECT/Assets/_Project/Scripts" "$PROJECT/Assets/_Project/Scenes"
+          mkdir -p "$PROJECT/Assets/Scripts" "$PROJECT/Assets/Editor"
+          cp Unity/Assets/Scripts/*.cs "$PROJECT/Assets/Scripts/"
+          cp Unity/Assets/Editor/*.cs "$PROJECT/Assets/Editor/"
+
+      - name: Build Windows x86_64
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ChessRogue_Unity_Project
+          targetPlatform: StandaloneWindows64
+          buildMethod: ChessRogueBuild.BuildWindows
+          allowDirtyBuild: true
+          versioning: None
+
+      - name: Verify Windows build
+        shell: bash
+        run: |
+          EXE="ChessRogue_Unity_Project/build/Windows/CHESS ROGUE.exe"
+          if [ ! -s "$EXE" ]; then
+            echo "::error::Windows build did not produce $EXE"
+            exit 1
+          fi
+          ls -lh "$EXE"
+          test -d "ChessRogue_Unity_Project/build/Windows/CHESS ROGUE_Data"
+
+      - name: Package Windows build
+        run: |
+          cd ChessRogue_Unity_Project/build/Windows
+          zip -qr "$GITHUB_WORKSPACE/CHESS-ROGUE-Windows.zip" .
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: chess-rogue-windows-x64
+          path: CHESS-ROGUE-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
