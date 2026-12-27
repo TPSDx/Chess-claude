@@ -1,7 +1,7 @@
 name: Windows Desktop Build
 
 concurrency:
-  group: chess-rogue-windows-${{ github.ref }}
+  group: chess-rogue-windows-desktop-${{ github.ref }}
   cancel-in-progress: true
 
 on:
