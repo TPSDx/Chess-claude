@@ -15,7 +15,7 @@ public static class ChessRogueBuild
 
         PlayerSettings.productName = "CHESS ROGUE";
         PlayerSettings.applicationIdentifier = "com.tpsdx.chessrogue";
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
