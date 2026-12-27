@@ -704,9 +704,8 @@ public class Game : MonoBehaviour {
         }
         if (Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(0,0,Screen.width,Screen.height),grain,new Rect(0,Time.frameCount%3*.37f,Screen.width/256f,Screen.height/512f));
-        GUI.Label(new Rect(20,18,Screen.width-40,120),(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА I")+"
-СОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:0]+"   •   ПОБЕД: "+victories+"
-"+msg+"   "+engine,menuSmallStyle);
+        string hudText=(endless?"БЕСКОНЕЧНЫЙ РЕЖИМ":"СЮЖЕТ • КОМНАТА I")+"\nСОПЕРНИК: "+opponentNames[endless?victories%opponentNames.Length:0]+"   •   ПОБЕД: "+victories+"\n"+msg+"   "+engine;
+        GUI.Label(new Rect(20,18,Screen.width-40,120),hudText,menuSmallStyle);
         if(GUI.Button(new Rect(Screen.width-210,Screen.height-82,180,52),"КАРТЫ  ["+hand.Count+"]",menuButtonStyle)) {
             cardsOpen=!cardsOpen; card=-1;
             for(int i=0;i<cards.Length;i++) cSetActive(i);
