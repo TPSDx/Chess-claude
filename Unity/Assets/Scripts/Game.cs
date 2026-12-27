@@ -41,7 +41,7 @@ public class Game : MonoBehaviour {
         bool usesSrp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
         string[] candidates = usesSrp
             ? new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit", "ChessRogue/ArcaneLit", "Unlit/Color", "Sprites/Default" }
-            : new[] { "Standard", "Unlit/Color", "Sprites/Default" };
+            : new[] { "ChessRogue/ArcaneLit", "Standard", "Unlit/Color", "Sprites/Default" };
         foreach (string shaderName in candidates) {
             Shader candidate = Shader.Find(shaderName);
             if (candidate != null && candidate.isSupported) return candidate;
