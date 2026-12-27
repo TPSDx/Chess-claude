@@ -54,11 +54,7 @@ public class Game : MonoBehaviour {
         if (!mats.TryGetValue(c,out var m)) {
             Shader shader=GameShader();
             if (shader==null) {
-                Diag("FATAL: no supported render shader found; using Unity UI-safe fallback.");
-                shader=Shader.Find("Hidden/InternalErrorShader");
-            }
-            if (shader==null) {
-                Diag("FATAL: Unity returned no fallback shader.");
+                Diag("FATAL: no supported render shader found. Material creation skipped to avoid Unity's magenta error shader.");
                 return;
             }
             m=new Material(shader);
@@ -114,6 +110,7 @@ public class Game : MonoBehaviour {
                 "; resolution="+Screen.width+"x"+Screen.height);
             var pipeline=UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
             Diag("Render pipeline: "+(pipeline ? pipeline.GetType().FullName : "Built-in Render Pipeline"));
+            Debug.Log("CHESS ROGUE diagnostics file: "+diagnosticPath);
         } catch (System.Exception ex) { Debug.LogError("Diagnostics initialization failed: "+ex); }
         Application.targetFrameRate=60; Screen.orientation=ScreenOrientation.LandscapeLeft;
         AudioListener.volume=PlayerPrefs.GetFloat("CHESS_ROGUE_VOLUME",1f);
