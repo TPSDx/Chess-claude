@@ -59,7 +59,7 @@ jobs:
               # PlayerSettings is the root YAML object in ProjectSettings.asset.
               if not content.startswith("%YAML") or "PlayerSettings:" not in content:
                   raise SystemExit("Unexpected ProjectSettings.asset format")
-              content = content.rstrip() + "\\n  activeInputHandler: 2\\n"
+              content = content.rstrip() + "\n  activeInputHandler: 2\n"
           path.write_text(content)
           if not re.search(r"(?m)^  activeInputHandler: 2$", content):
               raise SystemExit("Failed to configure Both input backends")
