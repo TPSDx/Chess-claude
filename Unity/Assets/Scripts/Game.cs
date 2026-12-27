@@ -375,7 +375,7 @@ public class Game : MonoBehaviour {
         else if(menuPage==MenuPage.ModeSelect) {
             GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,75*sy),"ВЫБЕРИ ПУТЬ",menuTitleStyle);
             GUI.Label(new Rect(px+40*sx,py+150*sy,pw-80*sx,80*sy),"Две двери. Два способа проверить, насколько далеко ты дойдёшь.",menuSmallStyle);
-            if(FrontButton(new Rect(px+36*sx,py+330*sy,pw-72*sx,68*sy),"СЮЖЕТ  ›")) SetMenuPage(MenuPage.StoryRooms);
+            if(FrontButton(new Rect(px+36*sx,py+330*sy,pw-72*sx,68*sy),"СЮЖЕТ  ›")) StartCoroutine(EnterStoryHall());
             if(FrontButton(new Rect(px+36*sx,py+420*sy,pw-72*sx,68*sy),"БЕСКОНЕЧНАЯ ИГРА  ›")) StartCoroutine(EnterEndlessDoor());
             if(FrontButton(new Rect(px+36*sx,py+ph-105*sy,pw-72*sx,56*sy),"НАЗАД")) SetMenuPage(MenuPage.Main);
         }
@@ -433,6 +433,11 @@ public class Game : MonoBehaviour {
         doorOpening=false;
     }
 
+    IEnumerator EnterStoryHall() {
+        if(doorOpening) yield break;
+        yield return RotateDoor(0);
+        SetMenuPage(MenuPage.StoryRooms);
+    }
     IEnumerator EnterStoryDoor() {
         if(doorOpening) yield break;
         yield return RotateDoor(0);
@@ -678,6 +683,7 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(panel.x+40,panel.y+145,panel.width-80,95),outcome,menuSubStyle);
             if(FrontButton(new Rect(panel.x+40,panel.y+285,panel.width-80,62),won&&!endless?"ВЕРНУТЬСЯ К ДВЕРЯМ":"СЫГРАТЬ ЕЩЁ РАЗ")) {
                 if(won&&!endless) {
+                    continueStory=true;
                     menu=true;
                     gameWorld.gameObject.SetActive(false);
                     SetMenuPage(MenuPage.StoryRooms);
