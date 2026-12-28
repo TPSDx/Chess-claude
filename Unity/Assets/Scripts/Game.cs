@@ -346,8 +346,8 @@ public class Game : MonoBehaviour {
             font=font,fontSize=Mathf.RoundToInt(30*uiScale),fontStyle=FontStyle.Bold,
             alignment=TextAnchor.MiddleLeft,padding=new RectOffset(0,0,0,0),
             normal={textColor=new Color(.76f,.76f,.8f)},
-            hover={textColor=Color.white,fontSize=Mathf.RoundToInt(35*uiScale),fontStyle=FontStyle.Bold},
-            active={textColor=Color.white,fontSize=Mathf.RoundToInt(35*uiScale),fontStyle=FontStyle.Bold}
+            hover={textColor=Color.white},
+            active={textColor=Color.white}
         };
         menuButtonStyle.normal.background=null;
         menuButtonStyle.hover.background=null;
@@ -538,7 +538,13 @@ public class Game : MonoBehaviour {
 
     bool FrontButton(Rect r,string text,bool enabled=true) {
         GUI.enabled=enabled;
-        bool pressed=GUI.Button(r,text,enabled?menuButtonStyle:menuDisabledStyle);
+        GUIStyle style=menuButtonStyle;
+        if(enabled && r.Contains(Event.current.mousePosition)) {
+            style=new GUIStyle(menuButtonStyle);
+            style.fontSize+=5;
+            style.normal.textColor=Color.white;
+        }
+        bool pressed=GUI.Button(r,text,enabled?style:menuDisabledStyle);
         GUI.enabled=true;
         if(pressed) uiClickConsumed=true;
         return pressed;
