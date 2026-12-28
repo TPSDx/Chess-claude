@@ -412,8 +412,7 @@ public class Game : MonoBehaviour {
             // One monumental door at the end of the corridor, never a pair of small choice doors.
             Prim(PrimitiveType.Cube,new Vector3(-4.65f,3.45f,wallZ+.48f),new Vector3(5.3f,7.3f,.7f),stone,menuWorld);
             Prim(PrimitiveType.Cube,new Vector3(4.65f,3.45f,wallZ+.48f),new Vector3(5.3f,7.3f,.7f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(0,6.55f,wallZ+.48f),new Vector3(4.0f,1.1f,.7f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(0,-.05f,wallZ+.48f),new Vector3(4.0f,.6f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,5.5f,wallZ+.48f),new Vector3(4.0f,1.8f,.7f),stone,menuWorld);
             BuildDoor(new Vector3(0,2.2f,wallZ),3.7f,4.45f,new Color(.42f,.29f,.19f),
                 page==MenuPage.ModeSelect?"ВЫБЕРИ ПУТЬ":"THE LAST MOVE",false);
             if(page==MenuPage.Main || page==MenuPage.Settings) menuDoorPivots[0].localRotation=Quaternion.Euler(0,-7f,0);
@@ -435,35 +434,31 @@ public class Game : MonoBehaviour {
             for(int i=0;i<wallSegments.GetLength(0);i++)
                 Prim(PrimitiveType.Cube,new Vector3(wallSegments[i,0],3.35f,wallZ+.48f),
                     new Vector3(wallSegments[i,1],7.1f,.7f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(0,6.6f,wallZ+.48f),new Vector3(26,1.2f,.7f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(0,-.05f,wallZ+.48f),new Vector3(26,.6f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,5.55f,wallZ+.48f),new Vector3(26,1.8f,.7f),stone,menuWorld);
         }
     }
 
     void BuildDoor(Vector3 center,float width,float height,Color glow,string label,bool locked) {
-        Color frame=new Color(.28f,.22f,.16f);
+        Color frame=new Color(.30f,.24f,.17f);
         Color leafColor=locked?new Color(.055f,.06f,.07f):new Color(.20f,.105f,.065f);
         Color inset=locked?new Color(.025f,.03f,.04f):new Color(.10f,.06f,.045f);
-        float z= center.z;
-
-        // Deep black recess behind the leaf makes the slightly-open door read as a real opening.
-        Prim(PrimitiveType.Cube,center+new Vector3(0,height*.5f,.25f),
-            new Vector3(width-.08f,height-.08f,.28f),new Color(.002f,.003f,.006f),menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(-width*.5f-.18f,height*.5f,0),
-            new Vector3(.34f,height+.38f,.58f),frame,menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(width*.5f+.18f,height*.5f,0),
-            new Vector3(.34f,height+.38f,.58f),frame,menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(0,height+.18f,0),
-            new Vector3(width+.72f,.36f,.58f),frame,menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(0,-.16f,0),
-            new Vector3(width+.72f,.32f,.75f),frame,menuWorld);
+        float z=center.z;
+        Prim(PrimitiveType.Cube,center+new Vector3(0,0,.24f),
+            new Vector3(width-.08f,height-.08f,.30f),new Color(.001f,.002f,.004f),menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(-width*.5f-.18f,0,0),
+            new Vector3(.36f,height+.38f,.62f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(width*.5f+.18f,0,0),
+            new Vector3(.36f,height+.38f,.62f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(0,height*.5f+.18f,0),
+            new Vector3(width+.72f,.36f,.62f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(0,-height*.5f-.16f,0),
+            new Vector3(width+.72f,.32f,.78f),frame,menuWorld);
 
         var hinge=new GameObject("DoorHinge_"+label).transform;
         hinge.SetParent(menuWorld,false);
         hinge.localPosition=new Vector3(center.x-width*.5f,center.y-height*.5f,z);
         Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,0),
             new Vector3(width,height,.22f),leafColor,hinge);
-        // Deep inset upper and lower wooden panels, with a central brace and metal studs.
         Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.72f,-.125f),
             new Vector3(width*.72f,height*.31f,.055f),inset,hinge);
         Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.28f,-.125f),
@@ -484,7 +479,7 @@ public class Game : MonoBehaviour {
         title.anchor=TextAnchor.MiddleCenter; title.alignment=TextAlignment.Center;
         title.color=locked?new Color(.38f,.37f,.37f):new Color(.92f,.82f,.66f);
         title.transform.SetParent(hinge,false);
-        title.transform.localPosition=new Vector3(width*.5f,height*.9f,-.205f);
+        title.transform.localPosition=new Vector3(width*.5f,height*.88f,-.205f);
         title.transform.localRotation=Quaternion.Euler(0,180,0);
         title.transform.localScale=new Vector3(-1,1,1);
 
