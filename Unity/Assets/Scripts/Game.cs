@@ -561,7 +561,12 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(left+4*sx,238*sy,510*sx,70*sy),
                 "Каждая взятая фигура меняет правила дуэли.",menuSmallStyle);
             float x=left, y=342*sy, w=480*sx, h=62*sy, gap=22*sy;
-            if(FrontButton(new Rect(x,y,w,h),"НОВАЯ ИГРА")) StartCoroutine(ApproachMainDoor());
+            if(FrontButton(new Rect(x,y,w,h),"НОВАЯ ИГРА")) {
+                continueStory=false;
+                PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0);
+                PlayerPrefs.Save();
+                StartCoroutine(ApproachMainDoor());
+            }
             bool canContinue=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>0;
             if(FrontButton(new Rect(x,y+(h+gap),w,h),"ПРОДОЛЖИТЬ",canContinue)) {
                 continueStory=true; StartCoroutine(EnterStoryHall());
