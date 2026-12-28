@@ -1020,8 +1020,8 @@ public class Game : MonoBehaviour {
             Hud(12,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.72f,.84f,.88f)));
 
         if(GUI.Button(new Rect(m,Screen.height-62*s,130*s,42*s),"В МЕНЮ",menuButtonStyle)) {
-            CloseCards(); menu=true; menuPage=MenuPage.Main; gameWorld.gameObject.SetActive(false);
-            BuildMenuEnvironment(MenuPage.Main); camPos=new Vector3(5.5f,4.2f,-18f); camLook=new Vector3(5.5f,2.1f,13.5f);
+            CloseCards(); menu=true; gameWorld.gameObject.SetActive(false);
+            SetMenuPage(MenuPage.Main);
         }
         GUI.Label(new Rect(Screen.width-m-320*s,Screen.height-58*s,320*s,28*s),
             "ЛКМ — ХОД  •  КЛИК ПО КАРТЕ — ПРИМЕНИТЬ",
