@@ -20,9 +20,11 @@ public class Game : MonoBehaviour {
     int sel=-1, card=-1; bool busy, extra, menu=true, endless; int victories, currentRoom; string msg="Ваш ход";
     readonly List<int> hand = new List<int>{0,1};
     readonly TextMesh[] cardTexts = new TextMesh[5];
+    readonly Transform[] cardFaces = new Transform[5], cardAccents = new Transform[5];
     bool freezeNext, shieldNext, furyNext;
     int shieldSquare=-1;
     static readonly string[] CardNames={"ДВОЙНОЙ\nХОД","МОЛОТ","ЗАМОРОЗКА","ТЕЛЕПОРТ","ВОЗРОЖДЕНИЕ","ЩИТ","ЯРОСТЬ","ПЕРЕРОЖДЕНИЕ"};
+    static readonly string[] CardSymbols={"Ⅱ","✦","❄","↗","♟","◇","⚡","♛"};
     Camera cam;
     Transform opponentRoot;
     string diagnosticPath;
@@ -150,13 +152,17 @@ public class Game : MonoBehaviour {
         var font=Resources.GetBuiltinResource<Font>("Arial.ttf");
         for (int i=0;i<cards.Length;i++) {
             var c=cards[i]=new GameObject("Card").transform; c.SetParent(cam.transform,false);
-            c.localPosition=new Vector3(i*1.05f-2.1f,-3.35f,5);
-            Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(.92f,1.35f,.025f),new Color(.12f,.035f,.24f),c);
+            c.localPosition=new Vector3(i*1.05f-2.1f,-1.15f,5.1f);
+            cardFaces[i]=Prim(PrimitiveType.Cube,Vector3.zero,new Vector3(.92f,1.35f,.045f),new Color(.035f,.025f,.055f),c);
+            cardAccents[i]=Prim(PrimitiveType.Cube,new Vector3(0,.61f,-.035f),new Vector3(.78f,.045f,.025f),new Color(.2f,.65f,.75f),c);
             var t=cardTexts[i]=new GameObject("Text").AddComponent<TextMesh>(); t.transform.SetParent(c,false);
-            t.transform.localPosition=new Vector3(0,0,-.05f);
+            t.transform.localPosition=new Vector3(0,0,-.055f);
+            t.transform.localRotation=Quaternion.Euler(0,180,0);
             t.font=font; t.GetComponent<Renderer>().sharedMaterial=font.material;
-            t.text=i<hand.Count?CardNames[hand[i]]:""; t.anchor=TextAnchor.MiddleCenter; t.alignment=TextAlignment.Center;
-            t.fontSize=34; t.characterSize=.04f;
+            t.text=i<hand.Count?CardSymbols[hand[i]]+"\n"+CardNames[hand[i]].Replace("\n"," "):"";
+            t.anchor=TextAnchor.MiddleCenter; t.alignment=TextAlignment.Center;
+            t.fontSize=29; t.characterSize=.04f;
+            t.color=new Color(.96f,.9f,.79f);
             c.gameObject.SetActive(i<hand.Count);
         }
         Redraw();
@@ -602,7 +608,7 @@ public class Game : MonoBehaviour {
         pos=Pos.Start(); sel=card=-1; extra=false; busy=false;
         freezeNext=shieldNext=furyNext=false; shieldSquare=-1;
         hand.Clear(); hand.Add(0); hand.Add(1);
-        cardsOpen=false; hoverCard=-1;
+        cardsOpen=true; hoverCard=-1;
         for(int i=0;i<cards.Length;i++) cSetActive(i);
         if(menuWorld) menuWorld.gameObject.SetActive(false);
         gameWorld.gameObject.SetActive(true);
@@ -654,7 +660,7 @@ public class Game : MonoBehaviour {
             if (i==playing) continue;
             cSetActive(i);
             var c=cards[i]; bool up=card==i || hoverCard==i;
-            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.05f-2.1f,up?-2.45f:-3.35f,up?4.45f:5),k*3);
+            c.localPosition=Vector3.Lerp(c.localPosition,new Vector3(i*1.05f-2.1f,up?-.82f:-1.15f,up?4.8f:5.1f),k*3);
             c.localRotation=Quaternion.Slerp(c.localRotation,Quaternion.Euler(0,0,up?0:7-14*i),k*3);
             c.localScale=Vector3.Lerp(c.localScale,Vector3.one*(up?1.18f:1),k*3);
         }
@@ -754,7 +760,14 @@ public class Game : MonoBehaviour {
     void cSetActive(int i) {
         bool active=cardsOpen && i<hand.Count;
         if(cards[i].gameObject.activeSelf!=active) cards[i].gameObject.SetActive(active);
-        if(active && cardTexts[i]) cardTexts[i].text=CardNames[hand[i]];
+        if(!active) return;
+        int type=hand[i];
+        if(cardTexts[i]) {
+            cardTexts[i].text=CardSymbols[type]+"\n"+CardNames[type].Replace("\n"," ");
+            cardTexts[i].color=new Color(.96f,.9f,.79f);
+        }
+        if(cardFaces[i]) Paint(cardFaces[i],Color.Lerp(new Color(.025f,.018f,.04f),CardTint(type),.24f));
+        if(cardAccents[i]) Paint(cardAccents[i],CardTint(type));
     }
 
     void ConsumeCard(int slot) {
@@ -924,17 +937,10 @@ public class Game : MonoBehaviour {
             card>=0?"Выбрана карта: "+CardNames[hand[card]].Replace("\\n"," "):"Выберите фигуру на доске.",
             Hud(11,FontStyle.Normal,TextAnchor.MiddleLeft,new Color(.76f,.76f,.82f)));
 
-        float gap=10*s, cardH=Mathf.Min(218*s,Screen.height*.25f);
-        float cardW=Mathf.Min(184*s,(Screen.width-2*m-gap*Mathf.Max(0,hand.Count-1))/Mathf.Max(1,hand.Count));
-        cardW=Mathf.Min(cardW,Screen.width*.19f);
-        float total=cardW*hand.Count+gap*Mathf.Max(0,hand.Count-1), x0=(Screen.width-total)*.5f;
-        float y=Screen.height-cardH-20*s;
-        GUI.color=new Color(.009f,.007f,.02f,.94f);
-        GUI.DrawTexture(new Rect(x0-14*s,y-34*s,total+28*s,cardH+48*s),uiPanelTexture);
-        GUI.color=Color.white;
-        GUI.Label(new Rect(x0,y-31*s,total,24*s),"ВАША РУКА   /   "+hand.Count+" ИЗ "+cards.Length,
-            Hud(12,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.67f,.78f,.82f)));
-        for(int i=0;i<hand.Count;i++) DrawCard(i,new Rect(x0+i*(cardW+gap),y+(card==i?-7*s:0),cardW,cardH));
+        float handLabelW=Mathf.Min(620*s,Screen.width*.65f);
+        GUI.Label(new Rect((Screen.width-handLabelW)*.5f,Screen.height*.56f,handLabelW,26*s),
+            "ВАША РУКА   /   "+hand.Count+" ИЗ "+cards.Length+"     •     НАВЕДИТЕ НА КАРТУ",
+            Hud(12,FontStyle.Bold,TextAnchor.MiddleCenter,new Color(.72f,.84f,.88f)));
 
         if(GUI.Button(new Rect(m,Screen.height-62*s,130*s,42*s),"В МЕНЮ",menuButtonStyle)) {
             CloseCards(); menu=true; menuPage=MenuPage.Main; gameWorld.gameObject.SetActive(false);
