@@ -917,12 +917,12 @@ public class Game : MonoBehaviour {
             msg="Противник пропустил ход";
         } else if (pos.Result()==null) {
             msg="Соперник думает…"; Anim("Think");
-            if (enemy) { camPos=new(3.5f,6,1); camLook=new(3.5f,2.5f,10.5f); }
+            if (enemy) { camPos=new(3.5f,5.1f,-1.8f); camLook=new(3.5f,2.55f,9.7f); }
             yield return new WaitForSeconds(.8f);
             Move? best=null;
             yield return fish.Think(pos,hand,m=>best=m);
             engine=best.HasValue ? "ИИ: Stockfish 19 • учёт карт" : "ИИ: резервный minimax ("+fish.Error+")";
-            camPos=new(3.5f,11,-5); camLook=new(3.5f,0,3);
+            camPos=new(3.5f,6.7f,-9.3f); camLook=new(3.5f,1.25f,5.0f);
             Move chosen=best ?? pos.Best(Depth);
             if(shieldNext && chosen.To==shieldSquare) {
                 bool blackInCheck=pos.InCheck(false);
