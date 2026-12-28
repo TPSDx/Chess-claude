@@ -467,7 +467,7 @@ public class Game : MonoBehaviour {
             for(int i=0;i<doorX.Length;i++) {
                 float x=doorX[i];
                 BuildDoor(new Vector3(x,2.15f,wallZ),3.05f,4.3f,glows[i],names[i],i>=unlocked);
-                MenuGlow(new Vector3(x,2.2f,wallZ-.85f),glows[i],9f,i>=unlocked?.25f:1.55f);
+                MenuGlow(new Vector3(x,2.2f,wallZ-.85f),glows[i],9f,i >= unlocked ? .25f : 1.55f);
             }
             float[,] segments={{-11.25f,3.5f},{-5.35f,2.3f},{0f,2.4f},{5.35f,2.3f},{11.25f,3.5f}};
             for(int i=0;i<segments.GetLength(0);i++)
