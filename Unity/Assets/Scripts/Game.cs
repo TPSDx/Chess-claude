@@ -213,7 +213,7 @@ public class Game : MonoBehaviour {
             Prim(PrimitiveType.Cube,new Vector3(x,-1.31f,z),new Vector3(.85f,.14f,.85f),brass);
         }
         // Raised board plinth and four metallic rails.
-        Prim(PrimitiveType.Cube,new Vector3(3.5f,.88f,3.5f),new Vector3(8.85f,.22f,8.85f),dark);
+        Prim(PrimitiveType.Cube,new Vector3(3.5f,.82f,3.5f),new Vector3(8.85f,.22f,8.85f),dark);
         foreach(float z in new[]{-.48f,7.48f})
             Prim(PrimitiveType.Cube,new Vector3(3.5f,1.015f,z),new Vector3(8.35f,.07f,.085f),brass);
         foreach(float x in new[]{-.48f,7.48f})
