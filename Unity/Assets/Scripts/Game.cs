@@ -358,138 +358,214 @@ public class Game : MonoBehaviour {
         cardUiStyle=new GUIStyle(menuButtonStyle);
     }
 
+    void MenuGlow(Vector3 p, Color color, float range=9f, float intensity=1.5f) {
+        var go=new GameObject("VioletArchitecturalGlow");
+        go.transform.SetParent(menuWorld,false);
+        var light=go.AddComponent<Light>();
+        light.type=LightType.Point; light.color=color; light.range=range; light.intensity=intensity;
+        light.shadows=LightShadows.Soft; go.transform.localPosition=p;
+    }
+
+    void MenuPillar(float x,float z,float h,Color stone,Color metal) {
+        Prim(PrimitiveType.Cube,new Vector3(x,.5f+h*.5f,z),new Vector3(.62f,h,.62f),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(x,.5f,z),new Vector3(.92f,.22f,.92f),metal,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(x,.72f+h,z),new Vector3(.92f,.24f,.92f),metal,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(x,.84f+h,z),new Vector3(.72f,.13f,.72f),stone,menuWorld);
+        for(int side=-1;side<=1;side+=2) {
+            Prim(PrimitiveType.Cube,new Vector3(x+side*.22f,.6f+h*.5f,z-.326f),
+                new Vector3(.055f,h-.35f,.045f),metal,menuWorld);
+        }
+        for(int y=0;y<4;y++) {
+            float yy=.95f+h*(y+1)/5f;
+            Prim(PrimitiveType.Cube,new Vector3(x,yy,z-.34f),new Vector3(.72f,.045f,.055f),metal,menuWorld);
+        }
+    }
+
     void BuildMenuEnvironment(MenuPage page) {
-        Diag("Building 3D corridor menu: "+page);
+        Diag("Building detailed violet gothic menu environment: "+page);
         if(menuWorld) Destroy(menuWorld.gameObject);
         menuWorld=new GameObject("FrontEndEnvironment").transform;
-        menuDoorPivots.Clear();
-        menuDoorLocked.Clear();
+        menuDoorPivots.Clear(); menuDoorLocked.Clear();
 
         RenderSettings.fog=true; RenderSettings.fogMode=FogMode.Linear;
-        RenderSettings.fogColor=new Color(.018f,.022f,.028f);
-        RenderSettings.fogStartDistance=22f; RenderSettings.fogEndDistance=55f;
+        RenderSettings.fogColor=new Color(.018f,.012f,.038f);
+        RenderSettings.fogStartDistance=18f; RenderSettings.fogEndDistance=52f;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight=new Color(.25f,.27f,.3f);
+        RenderSettings.ambientLight=new Color(.22f,.17f,.31f);
 
-        Color floor=new Color(.045f,.048f,.055f);
-        Color stone=new Color(.10f,.115f,.135f);
-        Color trim=new Color(.25f,.22f,.19f);
-        Color brass=new Color(.65f,.43f,.2f);
-        Color dark=new Color(.012f,.014f,.02f);
+        Color floor=new Color(.035f,.025f,.055f);
+        Color stone=new Color(.075f,.055f,.105f);
+        Color stoneEdge=new Color(.15f,.105f,.21f);
+        Color violet=new Color(.34f,.16f,.56f);
+        Color gold=new Color(.72f,.49f,.24f);
+        Color dark=new Color(.012f,.008f,.025f);
+        Color glow=new Color(.55f,.22f,1f);
         bool hall=page==MenuPage.StoryRooms;
         float halfWidth=hall?13f:7.4f;
         float wallZ=hall?11.2f:7.55f;
 
-        // First-person corridor shell: floor, side walls, ceiling and repeated stone ribs.
-        Prim(PrimitiveType.Cube,new Vector3(0,-.32f,2),new Vector3(halfWidth*2,.55f,56),floor,menuWorld);
-        Prim(PrimitiveType.Cube,new Vector3(-halfWidth,3.7f,2),new Vector3(.65f,8.2f,56),stone,menuWorld);
-        Prim(PrimitiveType.Cube,new Vector3(halfWidth,3.7f,2),new Vector3(.65f,8.2f,56),stone,menuWorld);
-        Prim(PrimitiveType.Cube,new Vector3(0,7.8f,2),new Vector3(halfWidth*2, .45f,56),dark,menuWorld);
-        // Wall sections are built around door openings below; leave the openings genuinely empty.
-
-        for(int i=0;i<8;i++) {
-            float z=-17f+i*5.2f;
-            foreach(float x in new[]{-halfWidth+.55f,halfWidth-.55f}) {
-                Prim(PrimitiveType.Cube,new Vector3(x,3.6f,z),new Vector3(.38f,7.4f,.65f),trim,menuWorld);
-                Prim(PrimitiveType.Cube,new Vector3(x,7.25f,z),new Vector3(.75f,.16f,.85f),brass,menuWorld);
-                Prim(PrimitiveType.Cube,new Vector3(x,.0f,z),new Vector3(.72f,.18f,.82f),trim,menuWorld);
+        // A complete gothic hall: layered floor, wall panels, ceiling coffers and repeating ribs.
+        Prim(PrimitiveType.Cube,new Vector3(0,-.42f,2),new Vector3(halfWidth*2,.65f,58),floor,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(0,-.075f,2),new Vector3(halfWidth*2-.45f,.055f,57),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(-halfWidth,3.8f,2),new Vector3(.72f,8.5f,58),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(halfWidth,3.8f,2),new Vector3(.72f,8.5f,58),stone,menuWorld);
+        Prim(PrimitiveType.Cube,new Vector3(0,8.05f,2),new Vector3(halfWidth*2,.55f,58),dark,menuWorld);
+        for(int side=-1;side<=1;side+=2) {
+            float x=side*(halfWidth-.42f);
+            Prim(PrimitiveType.Cube,new Vector3(x,.0f,2),new Vector3(.16f,.16f,57),gold,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(x,7.55f,2),new Vector3(.16f,.16f,57),violet,menuWorld);
+        }
+        for(int i=0;i<10;i++) {
+            float z=-20f+i*5.7f;
+            for(int side=-1;side<=1;side+=2) {
+                float x=side*(halfWidth-.65f);
+                MenuPillar(x,z,7.0f,stoneEdge,gold);
+                Prim(PrimitiveType.Cube,new Vector3(x-side*.65f,3.55f,z),
+                    new Vector3(1.25f,7.1f,.22f),stone,menuWorld);
+                Prim(PrimitiveType.Cube,new Vector3(x-side*.66f,3.55f,z-.18f),
+                    new Vector3(.08f,6.65f,.07f),violet,menuWorld);
+            }
+            Prim(PrimitiveType.Cube,new Vector3(0,7.68f,z),new Vector3(2.8f,.12f,1.3f),stoneEdge,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,7.56f,z),new Vector3(1.9f,.06f,.75f),gold,menuWorld);
+            MenuGlow(new Vector3(0,6.85f,z),new Color(.43f,.2f,.8f),10f,1.15f);
+        }
+        // Floor inlays and inset geometric medallions guide the camera toward the doors.
+        for(int i=0;i<7;i++) {
+            float z=-12f+i*5.1f;
+            Prim(PrimitiveType.Cube,new Vector3(0,-.035f,z),new Vector3(halfWidth*1.35f,.025f,.045f),violet,menuWorld);
+            for(int side=-1;side<=1;side+=2) {
+                var inlay=Prim(PrimitiveType.Cube,new Vector3(side*2.1f,-.015f,z),new Vector3(.72f,.035f,.72f),gold,menuWorld);
+                inlay.localRotation=Quaternion.Euler(0,45,0);
+                var center=Prim(PrimitiveType.Sphere,new Vector3(side*2.1f,.015f,z),new Vector3(.2f,.08f,.2f),glow,menuWorld);
             }
         }
-        // Recessed floor guide lines and warm ceiling fixtures add depth without UI panels.
-        for(int side=-1;side<=1;side+=2) {
-            Prim(PrimitiveType.Cube,new Vector3(side*(halfWidth-.9f),-.015f,2),new Vector3(.035f,.035f,54),brass,menuWorld);
-        }
-        for(int i=0;i<6;i++) {
-            float z=-14+i*6.2f;
-            Prim(PrimitiveType.Cube,new Vector3(0,7.48f,z),new Vector3(2.4f,.06f,1.05f),brass,menuWorld);
-            var light=new GameObject("CorridorCeilingLight").AddComponent<Light>();
-            light.transform.SetParent(menuWorld,false); light.type=LightType.Point;
-            light.color=new Color(1f,.72f,.46f); light.range=10; light.intensity=1.6f;
-            light.transform.position=new Vector3(0,6.8f,z);
+        // Deep violet sconces, metallic ribs and suspended light fixtures.
+        for(int side=-1;side<=1;side+=2) for(int i=0;i<5;i++) {
+            float z=-13f+i*10.5f, x=side*(halfWidth-.92f);
+            Prim(PrimitiveType.Cube,new Vector3(x,4.0f,z),new Vector3(.28f,1.45f,.24f),gold,menuWorld);
+            Prim(PrimitiveType.Cylinder,new Vector3(x-side*.2f,4.0f,z),new Vector3(.32f,.22f,.32f),violet,menuWorld);
+            Prim(PrimitiveType.Sphere,new Vector3(x-side*.2f,4.0f,z-.08f),new Vector3(.24f,.56f,.24f),glow,menuWorld);
+            MenuGlow(new Vector3(x-side*.42f,4.0f,z-.2f),new Color(.58f,.22f,1f),9f,1.8f);
         }
 
         if(!hall) {
-            // One monumental door at the end of the corridor, never a pair of small choice doors.
+            // One monumental entrance. The door leaf is a real hinged object, initially ajar.
             Prim(PrimitiveType.Cube,new Vector3(-4.65f,3.45f,wallZ+.48f),new Vector3(5.3f,7.3f,.7f),stone,menuWorld);
             Prim(PrimitiveType.Cube,new Vector3(4.65f,3.45f,wallZ+.48f),new Vector3(5.3f,7.3f,.7f),stone,menuWorld);
             Prim(PrimitiveType.Cube,new Vector3(0,5.5f,wallZ+.48f),new Vector3(4.0f,1.8f,.7f),stone,menuWorld);
-            BuildDoor(new Vector3(0,2.2f,wallZ),3.7f,4.45f,new Color(.42f,.29f,.19f),
+            BuildDoor(new Vector3(0,2.2f,wallZ),3.7f,4.45f,glow,
                 page==MenuPage.ModeSelect?"ВЫБЕРИ ПУТЬ":"THE LAST MOVE",false);
-            if(page==MenuPage.Main || page==MenuPage.Settings) menuDoorPivots[0].localRotation=Quaternion.Euler(0,-7f,0);
-            else menuDoorPivots[0].localRotation=Quaternion.Euler(0,-17f,0);
+            if(menuDoorPivots.Count>0)
+                menuDoorPivots[0].localRotation=Quaternion.Euler(0,page==MenuPage.Main?-11f:-20f,0);
+            MenuGlow(new Vector3(0,2.4f,wallZ-1.0f),new Color(.58f,.22f,1f),15f,2.4f);
         } else {
-            // Four full-size doors across the end wall; only unlocked doors respond to hover/click.
+            // Four individual portals with distinct accent colours and monumental nameplates.
             float[] doorX={-8.0f,-2.65f,2.65f,8.0f};
             string[] names={"01  СМОТРИТЕЛЬ","02  МЕХАНИК","03  АРХИВАРИУС","04  ХОЗЯИН КЛУБА"};
             int unlocked=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)+1,1,StoryRoomCount);
-            Color[] glows={new Color(.3f,.62f,.72f),new Color(.5f,.42f,.7f),new Color(.72f,.38f,.25f),new Color(.72f,.55f,.29f)};
-            float doorWidth=3.0f;
-            float[] edges={-13f,-9.5f,-4.2f,-1.2f,1.2f,4.2f,6.5f,9.5f,13f};
+            Color[] glows={new Color(.28f,.72f,1f),new Color(.65f,.32f,1f),new Color(1f,.32f,.62f),new Color(1f,.62f,.25f)};
             for(int i=0;i<doorX.Length;i++) {
                 float x=doorX[i];
-                float left=x-doorWidth*.5f, right=x+doorWidth*.5f;
-                BuildDoor(new Vector3(x,2.15f,wallZ),doorWidth,4.3f,glows[i],names[i],i>=unlocked);
+                BuildDoor(new Vector3(x,2.15f,wallZ),3.05f,4.3f,glows[i],names[i],i>=unlocked);
+                MenuGlow(new Vector3(x,2.2f,wallZ-.85f),glows[i],9f,i>=unlocked?.25f:1.55f);
             }
-            float[,] wallSegments={{-11.25f,3.5f},{-5.35f,2.3f},{0f,2.4f},{5.35f,2.3f},{11.25f,3.5f}};
-            for(int i=0;i<wallSegments.GetLength(0);i++)
-                Prim(PrimitiveType.Cube,new Vector3(wallSegments[i,0],3.35f,wallZ+.48f),
-                    new Vector3(wallSegments[i,1],7.1f,.7f),stone,menuWorld);
+            float[,] segments={{-11.25f,3.5f},{-5.35f,2.3f},{0f,2.4f},{5.35f,2.3f},{11.25f,3.5f}};
+            for(int i=0;i<segments.GetLength(0);i++)
+                Prim(PrimitiveType.Cube,new Vector3(segments[i,0],3.35f,wallZ+.48f),
+                    new Vector3(segments[i,1],7.1f,.7f),stone,menuWorld);
             Prim(PrimitiveType.Cube,new Vector3(0,5.55f,wallZ+.48f),new Vector3(26,1.8f,.7f),stone,menuWorld);
+            for(int i=0;i<4;i++) {
+                float x=doorX[i];
+                Prim(PrimitiveType.Cube,new Vector3(x,5.25f,wallZ+.05f),new Vector3(3.55f,.16f,.28f),gold,menuWorld);
+                Prim(PrimitiveType.Cube,new Vector3(x,5.53f,wallZ+.05f),new Vector3(3.25f,.42f,.22f),stoneEdge,menuWorld);
+                Prim(PrimitiveType.Cube,new Vector3(x,5.53f,wallZ-.095f),new Vector3(2.9f,.08f,.045f),glows[i],menuWorld);
+            }
         }
     }
 
     void BuildDoor(Vector3 center,float width,float height,Color glow,string label,bool locked) {
-        Color frame=new Color(.30f,.24f,.17f);
-        Color leafColor=locked?new Color(.055f,.06f,.07f):new Color(.20f,.105f,.065f);
-        Color inset=locked?new Color(.025f,.03f,.04f):new Color(.10f,.06f,.045f);
+        Color frame=locked?new Color(.12f,.105f,.16f):new Color(.29f,.19f,.39f);
+        Color leaf=locked?new Color(.035f,.035f,.06f):new Color(.085f,.035f,.14f);
+        Color inset=locked?new Color(.018f,.018f,.035f):new Color(.035f,.012f,.075f);
+        Color metal=new Color(.62f,.43f,.82f);
         float z=center.z;
-        Prim(PrimitiveType.Cube,center+new Vector3(0,0,.24f),
-            new Vector3(width-.08f,height-.08f,.30f),new Color(.001f,.002f,.004f),menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(-width*.5f-.18f,0,0),
-            new Vector3(.36f,height+.38f,.62f),frame,menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(width*.5f+.18f,0,0),
-            new Vector3(.36f,height+.38f,.62f),frame,menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(0,height*.5f+.18f,0),
-            new Vector3(width+.72f,.36f,.62f),frame,menuWorld);
-        Prim(PrimitiveType.Cube,center+new Vector3(0,-height*.5f-.16f,0),
-            new Vector3(width+.72f,.32f,.78f),frame,menuWorld);
+        // Dark portal recess and stepped stone surround.
+        Prim(PrimitiveType.Cube,center+new Vector3(0,0,.32f),new Vector3(width-.08f,height-.08f,.34f),new Color(.002f,.001f,.008f),menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(-width*.5f-.25f,0,0),new Vector3(.5f,height+.62f,.78f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(width*.5f+.25f,0,0),new Vector3(.5f,height+.62f,.78f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(0,height*.5f+.3f,0),new Vector3(width+1.0f,.6f,.82f),frame,menuWorld);
+        Prim(PrimitiveType.Cube,center+new Vector3(0,-height*.5f-.22f,0),new Vector3(width+1.0f,.44f,.92f),frame,menuWorld);
+        // Layered inner mouldings create a carved, recessed doorway rather than a flat box.
+        for(int side=-1;side<=1;side+=2) {
+            float x=side*(width*.5f-.08f);
+            Prim(PrimitiveType.Cube,new Vector3(center.x+x,center.y,z-.34f),new Vector3(.105f,height+.04f,.09f),metal,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(center.x+x*1.13f,center.y,z-.28f),new Vector3(.07f,height+.34f,.1f),new Color(.16f,.095f,.25f),menuWorld);
+        }
+        for(int y=-1;y<=1;y+=2) {
+            Prim(PrimitiveType.Cube,new Vector3(center.x,center.y+y*(height*.5f-.08f),z-.34f),
+                new Vector3(width-.12f,.105f,.09f),metal,menuWorld);
+        }
 
         var hinge=new GameObject("DoorHinge_"+label).transform;
         hinge.SetParent(menuWorld,false);
         hinge.localPosition=new Vector3(center.x-width*.5f,center.y-height*.5f,z);
-        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,0),
-            new Vector3(width,height,.22f),leafColor,hinge);
-        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.72f,-.125f),
-            new Vector3(width*.72f,height*.31f,.055f),inset,hinge);
-        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.28f,-.125f),
-            new Vector3(width*.72f,height*.31f,.055f),inset,hinge);
-        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,-.16f),
-            new Vector3(width*.78f,.07f,.045f),frame,hinge);
-        for(int side=-1;side<=1;side+=2) {
-            for(int y=0;y<2;y++)
-                Prim(PrimitiveType.Sphere,new Vector3(width*.5f+side*width*.34f,height*(y==0?.22f:.78f),-.19f),
-                    new Vector3(.075f,.075f,.055f),new Color(.73f,.52f,.25f),hinge);
+        Prim(PrimitiveType.Cube,new Vector3(width*.5f,height*.5f,0),new Vector3(width,height,.24f),leaf,hinge);
+        // Three deep carved panels, each with a bevel, inner field and a central ornament.
+        for(int panel=0;panel<3;panel++) {
+            float py=height*(.19f+panel*.31f);
+            float ph=height*.245f;
+            Prim(PrimitiveType.Cube,new Vector3(width*.5f,py,-.145f),new Vector3(width*.78f,ph,.075f),frame,hinge);
+            Prim(PrimitiveType.Cube,new Vector3(width*.5f,py,-.195f),new Vector3(width*.70f,ph-.12f,.045f),inset,hinge);
+            Prim(PrimitiveType.Cube,new Vector3(width*.5f,py,-.224f),new Vector3(width*.48f,.035f,.035f),metal,hinge);
+            var crest=Prim(PrimitiveType.Sphere,new Vector3(width*.5f,py,-.245f),new Vector3(.19f,.25f,.055f),glow,hinge);
+            crest.localRotation=Quaternion.Euler(0,0,45);
         }
-        Prim(PrimitiveType.Cylinder,new Vector3(width*.82f,height*.5f,-.24f),
-            new Vector3(.12f,.12f,.12f),new Color(.76f,.56f,.27f),hinge);
-        var title=new GameObject("DoorTitle").AddComponent<TextMesh>();
-        title.text=label;
-        title.font=Resources.GetBuiltinResource<Font>("Arial.ttf");
-        title.fontSize=locked?30:36; title.characterSize=.055f;
+        // Vertical rails, rivets, hinge plates and a sculpted handle.
+        for(int side=-1;side<=1;side+=2) {
+            Prim(PrimitiveType.Cube,new Vector3(width*.5f+side*width*.43f,height*.5f,-.19f),
+                new Vector3(.085f,height*.91f,.07f),metal,hinge);
+            for(int y=0;y<5;y++) {
+                Prim(PrimitiveType.Sphere,new Vector3(width*.5f+side*width*.43f,height*(.12f+y*.19f),-.245f),
+                    new Vector3(.07f,.07f,.05f),new Color(.9f,.66f,.32f),hinge);
+            }
+        }
+        for(int y=0;y<3;y++) {
+            float py=height*(.18f+y*.31f);
+            Prim(PrimitiveType.Cube,new Vector3(.12f,py,.02f),new Vector3(.22f,.34f,.12f),metal,hinge);
+            Prim(PrimitiveType.Cylinder,new Vector3(.19f,py,.02f),new Vector3(.11f,.11f,.11f),new Color(.82f,.62f,.32f),hinge);
+        }
+        Prim(PrimitiveType.Cylinder,new Vector3(width*.83f,height*.5f,-.31f),new Vector3(.14f,.12f,.14f),new Color(.9f,.67f,.34f),hinge);
+        Prim(PrimitiveType.Capsule,new Vector3(width*.83f,height*.5f,-.4f),new Vector3(.055f,.22f,.055f),new Color(.9f,.67f,.34f),hinge);
+
+        // Separate overhead plaque: metal frame, dark enamel, corner bolts and readable title.
+        Vector3 plaque=new Vector3(center.x,center.y+height*.5f+.62f,z-.22f);
+        Prim(PrimitiveType.Cube,plaque,new Vector3(width+.55f,.56f,.22f),new Color(.11f,.065f,.17f),menuWorld);
+        Prim(PrimitiveType.Cube,plaque+new Vector3(0,0,-.125f),new Vector3(width+.35f,.39f,.045f),new Color(.018f,.012f,.035f),menuWorld);
+        Prim(PrimitiveType.Cube,plaque+new Vector3(0,.25f,-.16f),new Vector3(width+.52f,.055f,.06f),metal,menuWorld);
+        Prim(PrimitiveType.Cube,plaque+new Vector3(0,-.25f,-.16f),new Vector3(width+.52f,.055f,.06f),metal,menuWorld);
+        for(int side=-1;side<=1;side+=2)
+            for(int y=-1;y<=1;y+=2)
+                Prim(PrimitiveType.Sphere,plaque+new Vector3(side*(width*.5f+.19f),y*.16f,-.2f),
+                    new Vector3(.055f,.055f,.04f),new Color(.95f,.72f,.38f),menuWorld);
+        var title=new GameObject("DoorNameplateText").AddComponent<TextMesh>();
+        title.text=label; title.font=Resources.GetBuiltinResource<Font>("Arial.ttf");
+        title.fontSize=locked?25:31; title.characterSize=.045f;
         title.anchor=TextAnchor.MiddleCenter; title.alignment=TextAlignment.Center;
-        title.color=locked?new Color(.38f,.37f,.37f):new Color(.92f,.82f,.66f);
-        title.transform.SetParent(hinge,false);
-        title.transform.localPosition=new Vector3(width*.5f,height*.88f,-.205f);
+        title.color=locked?new Color(.48f,.43f,.55f):new Color(.96f,.83f,1f);
+        title.transform.SetParent(menuWorld,false);
+        title.transform.localPosition=plaque+new Vector3(0,0,-.17f);
         title.transform.localRotation=Quaternion.Euler(0,180,0);
         title.transform.localScale=new Vector3(-1,1,1);
 
-        menuDoorPivots.Add(hinge);
-        menuDoorLocked.Add(locked);
+        menuDoorPivots.Add(hinge); menuDoorLocked.Add(locked);
         if(!locked) {
-            var glowLight=new GameObject("DoorGlow").AddComponent<Light>();
-            glowLight.transform.SetParent(menuWorld,false);
-            glowLight.type=LightType.Point; glowLight.color=glow; glowLight.range=8; glowLight.intensity=.85f;
-            glowLight.transform.position=new Vector3(center.x,center.y,center.z-.7f);
+            var light=new GameObject("DoorPortalGlow").AddComponent<Light>();
+            light.transform.SetParent(menuWorld,false); light.type=LightType.Point;
+            light.color=glow; light.range=11f; light.intensity=2.0f;
+            light.transform.position=new Vector3(center.x,center.y,z-.85f);
+            // Narrow luminous vertical seams suggest light escaping around the ajar door.
+            Prim(PrimitiveType.Cube,new Vector3(center.x-width*.5f-.03f,center.y,z-.47f),
+                new Vector3(.055f,height*.84f,.035f),glow,menuWorld);
         }
     }
 
