@@ -503,6 +503,10 @@ public class Game : MonoBehaviour {
             camPos=new Vector3(0,1.72f,-9.5f);
             camLook=new Vector3(0,2.05f,10.5f);
             cam.fieldOfView=49f;
+        } else if(page==MenuPage.ModeSelect) {
+            camPos=new Vector3(0,1.72f,5.45f);
+            camLook=new Vector3(0,2.0f,7.5f);
+            cam.fieldOfView=48f;
         } else {
             camPos=new Vector3(0,1.72f,-7.5f);
             camLook=new Vector3(0,1.95f,7.5f);
@@ -761,13 +765,15 @@ public class Game : MonoBehaviour {
                     if(doorHit.transform.IsChildOf(menuDoorPivots[i])) { hovered=i; break; }
                 }
             }
-            for(int i=0;i<menuDoorPivots.Count;i++) {
-                float angle=0f;
-                if(!doorOpening && i==hovered && !menuDoorLocked[i]) angle=-9f;
-                if(menuPage==MenuPage.Main && i==0) angle=-7f;
-                if(menuPage==MenuPage.ModeSelect && i==0) angle=-17f;
-                Quaternion target=Quaternion.Euler(0,angle,0);
-                menuDoorPivots[i].localRotation=Quaternion.Slerp(menuDoorPivots[i].localRotation,target,Time.deltaTime*7f);
+            if(!doorOpening) {
+                for(int i=0;i<menuDoorPivots.Count;i++) {
+                    float angle=0f;
+                    if(i==hovered && !menuDoorLocked[i]) angle=-9f;
+                    if(menuPage==MenuPage.Main && i==0) angle=-7f;
+                    if(menuPage==MenuPage.ModeSelect && i==0) angle=-17f;
+                    Quaternion target=Quaternion.Euler(0,angle,0);
+                    menuDoorPivots[i].localRotation=Quaternion.Slerp(menuDoorPivots[i].localRotation,target,Time.deltaTime*7f);
+                }
             }
             if(!doorOpening && Input.GetMouseButtonDown(0) && hovered>=0) {
                 if(menuPage==MenuPage.Main && hovered==0) StartCoroutine(ApproachMainDoor());
