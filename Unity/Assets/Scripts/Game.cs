@@ -641,7 +641,7 @@ public class Game : MonoBehaviour {
                 continueStory=false;
                 PlayerPrefs.SetInt("CHESS_ROGUE_STORY_WINS",0);
                 PlayerPrefs.Save();
-                StartCoroutine(ApproachMainDoor());
+                StartCoroutine(EnterStoryHall());
             }
             bool canContinue=PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)>0;
             if(FrontButton(new Rect(x,y+(h+gap),w,h),"ПРОДОЛЖИТЬ",canContinue)) {
@@ -706,10 +706,21 @@ public class Game : MonoBehaviour {
     IEnumerator ApproachMainDoor() {
         if(doorOpening || menuPage!=MenuPage.Main) yield break;
         doorOpening=true;
+        // The entrance starts slightly ajar, then swings fully open before the camera advances.
+        if(menuDoorPivots.Count>0) {
+            Transform entrance=menuDoorPivots[0];
+            Quaternion fromDoor=entrance.localRotation;
+            Quaternion openDoor=Quaternion.Euler(0,-108f,0);
+            for(float t=0;t<1;t+=Time.deltaTime*.72f) {
+                entrance.localRotation=Quaternion.Slerp(fromDoor,openDoor,Mathf.SmoothStep(0,1,t));
+                yield return null;
+            }
+            entrance.localRotation=openDoor;
+        }
         Vector3 fromPos=camPos, fromLook=camLook;
-        Vector3 toPos=new Vector3(0,1.72f,5.45f);
-        Vector3 toLook=new Vector3(0,2.0f,7.5f);
-        for(float t=0;t<1;t+=Time.deltaTime*.8f) {
+        Vector3 toPos=new Vector3(0,1.72f,5.25f);
+        Vector3 toLook=new Vector3(0,2.0f,11.0f);
+        for(float t=0;t<1;t+=Time.deltaTime*.62f) {
             float eased=Mathf.SmoothStep(0,1,t);
             camPos=Vector3.Lerp(fromPos,toPos,eased);
             camLook=Vector3.Lerp(fromLook,toLook,eased);
@@ -718,7 +729,6 @@ public class Game : MonoBehaviour {
         camPos=toPos; camLook=toLook; look=toLook;
         cam.transform.position=toPos; cam.transform.LookAt(toLook);
         menuPage=MenuPage.ModeSelect;
-        if(menuDoorPivots.Count>0) menuDoorPivots[0].localRotation=Quaternion.Euler(0,-17f,0);
         doorOpening=false;
     }
 
