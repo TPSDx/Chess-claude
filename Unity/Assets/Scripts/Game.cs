@@ -329,23 +329,33 @@ public class Game : MonoBehaviour {
         uiDisabledTexture=UiTexture(new Color(.035f,.035f,.05f,.85f));
         Font font=Resources.GetBuiltinResource<Font>("Arial.ttf");
         float uiScale=Mathf.Clamp(Mathf.Min(Screen.width/1600f,Screen.height/900f),.85f,1.55f);
-        menuTitleStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(64*uiScale),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,normal={textColor=new Color(.91f,.82f,.68f)} };
-        menuSubStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(29*uiScale),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.62f,.86f,.91f)} };
-        menuSmallStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(21*uiScale),alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.77f,.76f,.82f)} };
-        menuButtonStyle=new GUIStyle { font=font,fontSize=Mathf.RoundToInt(27*uiScale),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(24,16,10,10) };
-        menuButtonStyle.normal.background=uiButtonTexture;
-        menuButtonStyle.hover.background=uiHoverTexture;
-        menuButtonStyle.active.background=uiAccentTexture;
-        menuButtonStyle.normal.textColor=new Color(.9f,.88f,.95f);
-        menuButtonStyle.hover.textColor=Color.white;
-        cardUiStyle=new GUIStyle(menuButtonStyle);
-        cardUiStyle.fontSize=Mathf.RoundToInt(23*uiScale);
-        cardUiStyle.alignment=TextAnchor.MiddleCenter;
-        cardUiStyle.wordWrap=true;
-        cardUiStyle.padding=new RectOffset(10,10,12,12);
+        menuTitleStyle=new GUIStyle {
+            font=font,fontSize=Mathf.RoundToInt(62*uiScale),fontStyle=FontStyle.Bold,
+            alignment=TextAnchor.MiddleLeft,normal={textColor=new Color(.91f,.82f,.68f)}
+        };
+        menuSubStyle=new GUIStyle {
+            font=font,fontSize=Mathf.RoundToInt(27*uiScale),fontStyle=FontStyle.Bold,
+            alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.55f,.82f,.88f)}
+        };
+        menuSmallStyle=new GUIStyle {
+            font=font,fontSize=Mathf.RoundToInt(20*uiScale),
+            alignment=TextAnchor.MiddleLeft,wordWrap=true,normal={textColor=new Color(.76f,.76f,.79f)}
+        };
+        // Navigation is floating typography: no rectangular button plates.
+        menuButtonStyle=new GUIStyle {
+            font=font,fontSize=Mathf.RoundToInt(30*uiScale),fontStyle=FontStyle.Bold,
+            alignment=TextAnchor.MiddleLeft,padding=new RectOffset(0,0,0,0),
+            normal={textColor=new Color(.76f,.76f,.8f)},
+            hover={textColor=Color.white,fontSize=Mathf.RoundToInt(35*uiScale),fontStyle=FontStyle.Bold},
+            active={textColor=Color.white,fontSize=Mathf.RoundToInt(35*uiScale),fontStyle=FontStyle.Bold}
+        };
+        menuButtonStyle.normal.background=null;
+        menuButtonStyle.hover.background=null;
+        menuButtonStyle.active.background=null;
         menuDisabledStyle=new GUIStyle(menuButtonStyle);
-        menuDisabledStyle.normal.background=uiDisabledTexture;
-        menuDisabledStyle.normal.textColor=new Color(.35f,.34f,.4f);
+        menuDisabledStyle.normal.textColor=new Color(.28f,.29f,.31f);
+        menuDisabledStyle.hover.textColor=new Color(.28f,.29f,.31f);
+        cardUiStyle=new GUIStyle(menuButtonStyle);
     }
 
     void BuildMenuEnvironment(MenuPage page) {
@@ -375,7 +385,7 @@ public class Game : MonoBehaviour {
         Prim(PrimitiveType.Cube,new Vector3(-halfWidth,3.7f,2),new Vector3(.65f,8.2f,56),stone,menuWorld);
         Prim(PrimitiveType.Cube,new Vector3(halfWidth,3.7f,2),new Vector3(.65f,8.2f,56),stone,menuWorld);
         Prim(PrimitiveType.Cube,new Vector3(0,7.8f,2),new Vector3(halfWidth*2, .45f,56),dark,menuWorld);
-        Prim(PrimitiveType.Cube,new Vector3(0,3.9f,wallZ+.48f),new Vector3(halfWidth*2,8.2f,.7f),stone,menuWorld);
+        // Wall sections are built around door openings below; leave the openings genuinely empty.
 
         for(int i=0;i<8;i++) {
             float z=-17f+i*5.2f;
@@ -400,26 +410,33 @@ public class Game : MonoBehaviour {
 
         if(!hall) {
             // One monumental door at the end of the corridor, never a pair of small choice doors.
-            Prim(PrimitiveType.Cube,new Vector3(-4.9f,3.3f,wallZ-.02f),new Vector3(6.6f,7.4f,.8f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(4.9f,3.3f,wallZ-.02f),new Vector3(6.6f,7.4f,.8f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(0,6.3f,wallZ-.02f),new Vector3(3.5f,1.4f,.8f),stone,menuWorld);
-            Prim(PrimitiveType.Cube,new Vector3(0,2.25f,wallZ+.37f),new Vector3(4.55f,4.95f,.12f),dark,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(-4.65f,3.45f,wallZ+.48f),new Vector3(5.3f,7.3f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(4.65f,3.45f,wallZ+.48f),new Vector3(5.3f,7.3f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,6.55f,wallZ+.48f),new Vector3(4.0f,1.1f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,-.05f,wallZ+.48f),new Vector3(4.0f,.6f,.7f),stone,menuWorld);
             BuildDoor(new Vector3(0,2.2f,wallZ),3.7f,4.45f,new Color(.42f,.29f,.19f),
                 page==MenuPage.ModeSelect?"ВЫБЕРИ ПУТЬ":"THE LAST MOVE",false);
             if(page==MenuPage.Main || page==MenuPage.Settings) menuDoorPivots[0].localRotation=Quaternion.Euler(0,-7f,0);
             else menuDoorPivots[0].localRotation=Quaternion.Euler(0,-17f,0);
         } else {
             // Four full-size doors across the end wall; only unlocked doors respond to hover/click.
-            float[] doorX={-8.0f,-2.7f,2.7f,8.0f};
+            float[] doorX={-8.0f,-2.65f,2.65f,8.0f};
             string[] names={"01  СМОТРИТЕЛЬ","02  МЕХАНИК","03  АРХИВАРИУС","04  ХОЗЯИН КЛУБА"};
             int unlocked=Mathf.Clamp(PlayerPrefs.GetInt("CHESS_ROGUE_STORY_WINS",0)+1,1,StoryRoomCount);
             Color[] glows={new Color(.3f,.62f,.72f),new Color(.5f,.42f,.7f),new Color(.72f,.38f,.25f),new Color(.72f,.55f,.29f)};
-            for(int i=0;i<StoryRoomCount;i++) {
+            float doorWidth=3.0f;
+            float[] edges={-13f,-9.5f,-4.2f,-1.2f,1.2f,4.2f,6.5f,9.5f,13f};
+            for(int i=0;i<doorX.Length;i++) {
                 float x=doorX[i];
-                float w=3.0f;
-                Prim(PrimitiveType.Cube,new Vector3(x-2.0f,3.3f,wallZ-.02f),new Vector3(1.0f,7.4f,.8f),stone,menuWorld);
-                BuildDoor(new Vector3(x,2.15f,wallZ),w,4.3f,glows[i],names[i],i>=unlocked);
+                float left=x-doorWidth*.5f, right=x+doorWidth*.5f;
+                BuildDoor(new Vector3(x,2.15f,wallZ),doorWidth,4.3f,glows[i],names[i],i>=unlocked);
             }
+            float[,] wallSegments={{-11.25f,3.5f},{-5.35f,2.3f},{0f,2.4f},{5.35f,2.3f},{11.25f,3.5f}};
+            for(int i=0;i<wallSegments.GetLength(0);i++)
+                Prim(PrimitiveType.Cube,new Vector3(wallSegments[i,0],3.35f,wallZ+.48f),
+                    new Vector3(wallSegments[i,1],7.1f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,6.6f,wallZ+.48f),new Vector3(26,1.2f,.7f),stone,menuWorld);
+            Prim(PrimitiveType.Cube,new Vector3(0,-.05f,wallZ+.48f),new Vector3(26,.6f,.7f),stone,menuWorld);
         }
     }
 
@@ -468,7 +485,8 @@ public class Game : MonoBehaviour {
         title.color=locked?new Color(.38f,.37f,.37f):new Color(.92f,.82f,.66f);
         title.transform.SetParent(hinge,false);
         title.transform.localPosition=new Vector3(width*.5f,height*.9f,-.205f);
-        title.transform.localRotation=Quaternion.identity;
+        title.transform.localRotation=Quaternion.Euler(0,180,0);
+        title.transform.localScale=new Vector3(-1,1,1);
 
         menuDoorPivots.Add(hinge);
         menuDoorLocked.Add(locked);
