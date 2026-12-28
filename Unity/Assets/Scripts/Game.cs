@@ -125,14 +125,24 @@ public class Game : MonoBehaviour {
         Diag("Gameplay world root created.");
         cam.transform.position=new Vector3(3.5f,8,-13);
         cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=new Color(.012f,.008f,.035f);
-        cam.fieldOfView=Camera.HorizontalToVerticalFieldOfView(42,cam.aspect);
+        cam.fieldOfView=44f; cam.nearClipPlane=.1f; cam.farClipPlane=500f; cam.cullingMask=~0;
         foreach (var l in FindObjectsOfType<Light>()) l.enabled=false;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight=new Color(.22f,.12f,.34f);
+        RenderSettings.ambientLight=new Color(.24f,.27f,.32f);
         var lamp=new GameObject("Lamp").AddComponent<Light>();
         lamp.transform.SetParent(gameWorld,false);
-        lamp.type=LightType.Point; lamp.range=30; lamp.intensity=8; lamp.color=new Color(.55f,.28f,1f);
+        lamp.type=LightType.Point; lamp.range=34; lamp.intensity=5.5f; lamp.color=new Color(.72f,.82f,1f);
         lamp.shadows=LightShadows.None; lamp.transform.position=new Vector3(3.5f,6,3.5f);
+        var keyLight=new GameObject("GameplayKeyLight").AddComponent<Light>();
+        keyLight.transform.SetParent(gameWorld,false);
+        keyLight.type=LightType.Directional; keyLight.color=new Color(.82f,.86f,1f);
+        keyLight.intensity=1.15f; keyLight.shadows=LightShadows.Soft;
+        keyLight.transform.rotation=Quaternion.Euler(48f,-28f,0f);
+        var bossFill=new GameObject("BossRimLight").AddComponent<Light>();
+        bossFill.transform.SetParent(gameWorld,false);
+        bossFill.type=LightType.Point; bossFill.color=new Color(.24f,.68f,1f);
+        bossFill.range=18f; bossFill.intensity=3.2f;
+        bossFill.transform.position=new Vector3(3.5f,5.5f,10.5f);
 
         Prim(PrimitiveType.Cube,new Vector3(3.5f,-.4f,3.5f),new Vector3(11,.5f,11),new Color(.035f,.018f,.08f));
         for (int i=0;i<64;i++) tiles[i]=Prim(PrimitiveType.Cube,At(i)+Vector3.down*.1f,new Vector3(1,.2f,1),TileColor(i));
@@ -203,8 +213,8 @@ public class Game : MonoBehaviour {
             l.sharedMaterial=mats[dark]; l.widthMultiplier=.08f; l.positionCount=20;
             for (int j=0;j<20;j++) l.SetPosition(j,new Vector3(-7+j*1.1f,7-i*.7f-Mathf.Sin(j*Mathf.PI/19)*(1+i*.4f),15.5f));
         }
-        RenderSettings.fog=true; RenderSettings.fogMode=FogMode.Linear; RenderSettings.fogColor=Color.black;
-        RenderSettings.fogStartDistance=16; RenderSettings.fogEndDistance=36;
+        RenderSettings.fog=true; RenderSettings.fogMode=FogMode.Linear; RenderSettings.fogColor=new Color(.018f,.024f,.035f);
+        RenderSettings.fogStartDistance=24; RenderSettings.fogEndDistance=58;
         // Main opponent is built procedurally so the Windows build never depends on a missing prefab.
         CreateOpponent();
     }
@@ -405,7 +415,7 @@ public class Game : MonoBehaviour {
         text.color=locked?new Color(.3f,.29f,.33f):new Color(.84f,.76f,.62f);
         text.transform.SetParent(menuWorld,false);
         text.transform.localPosition=new Vector3(center.x,center.y+.1f,center.z-.32f);
-        text.transform.localRotation=Quaternion.Euler(0,180,0);
+        text.transform.rotation=cam ? Quaternion.LookRotation(cam.transform.position-text.transform.position) : Quaternion.identity;
         menuDoorPivots.Add(hinge);
         if(!locked) {
             var glowLight=new GameObject("DoorGlow").AddComponent<Light>();
@@ -463,6 +473,23 @@ public class Game : MonoBehaviour {
             if(FrontButton(new Rect(bx,by+2*(bh+gap),bw,bh),"НАСТРОЙКИ")) SetMenuPage(MenuPage.Settings);
             if(FrontButton(new Rect(bx,by+3*(bh+gap),bw,bh),"ВЫЙТИ ИЗ ИГРЫ")) Application.Quit();
             GUI.Label(new Rect(px+40*sx,py+ph-78*sy,pw-80*sx,30*sy),"ОДИН СТОЛ. ЧЕТЫРЕ ДВЕРИ. НИКАКИХ ГАРАНТИЙ.",menuSmallStyle);
+            Rect feature=new Rect(700*sx,165*sy,790*sx,535*sy);
+            GUI.DrawTexture(feature,uiPanelTexture);
+            GUI.DrawTexture(new Rect(feature.x,feature.y,6*sx,feature.height),uiAccentTexture);
+            GUI.Label(new Rect(feature.x+42*sx,feature.y+42*sy,feature.width-80*sx,70*sy),
+                "ТВОЙ ХОД. ТВОИ ПРАВИЛА.",menuSubStyle);
+            GUI.Label(new Rect(feature.x+42*sx,feature.y+125*sy,feature.width-90*sx,82*sy),
+                "Классические шахматы встречаются с тактическими картами и дуэлями против боссов.",
+                menuSmallStyle);
+            string[] pillars={"01  ШАХМАТЫ","02  КАРТЫ И ЭФФЕКТЫ","03  ЧЕТЫРЕ БОССА"};
+            for(int i=0;i<pillars.Length;i++) {
+                Rect row=new Rect(feature.x+42*sx,feature.y+(255+i*82)*sy,feature.width-84*sx,62*sy);
+                GUI.DrawTexture(row,uiButtonTexture);
+                GUI.Label(new Rect(row.x+20*sx,row.y+7*sy,row.width-40*sx,row.height-14*sy),
+                    pillars[i],menuSubStyle);
+            }
+            GUI.Label(new Rect(feature.x+42*sx,feature.y+feature.height-72*sy,feature.width-84*sx,35*sy),
+                "THE LAST MOVE  /  CHESS ROGUE",menuSmallStyle);
         }
         else if(menuPage==MenuPage.ModeSelect) {
             GUI.Label(new Rect(px+38*sx,py+55*sy,pw-70*sx,75*sy),"ВЫБЕРИ ПУТЬ",menuTitleStyle);
@@ -477,12 +504,13 @@ public class Game : MonoBehaviour {
             GUI.Label(new Rect(px+40*sx,py+150*sy,pw-80*sx,85*sy),
                 unlockedRooms==1?"Ключей нет. Открыта только первая дверь. За ней ждёт первый босс.":"Победа над боссом открывает следующую комнату.",
                 menuSmallStyle);
-            float bx=px+36*sx, bw=pw-72*sx, bh=58*sy;
-            for(int i=0;i<StoryRoomCount;i++) {
-                string label="0"+(i+1)+"   "+opponentNames[i]+(i<unlockedRooms?"  ›":"   ЗАПЕРТО");
-                Rect buttonRect=new Rect(bx,py+(285+i*72)*sy,bw,bh);
-                if(FrontButton(buttonRect,label,i<unlockedRooms)) StartCoroutine(EnterStoryDoor(i));
-            }
+            GUI.Label(new Rect(px+40*sx,py+285*sy,pw-80*sx,150*sy),
+                "Каждая дверь ведёт к отдельному сопернику. Победа открывает следующую комнату.",
+                menuSmallStyle);
+            GUI.Label(new Rect(px+40*sx,py+475*sy,pw-80*sx,70*sy),
+                "ОТКРЫТО: "+unlockedRooms+" / "+StoryRoomCount,
+                menuSubStyle);
+            float bx=px+36*sx, bw=pw-72*sx;
             if(FrontButton(new Rect(bx,py+ph-105*sy,bw,56*sy),"НАЗАД")) SetMenuPage(MenuPage.ModeSelect);
         }
         else {
@@ -512,10 +540,15 @@ public class Game : MonoBehaviour {
             for(int i=0;i<StoryRoomCount;i++) {
                 float x=(590+i*225)*sx;
                 bool open=i<unlockedRooms;
-                GUI.DrawTexture(new Rect(x,330*sy,205*sx,195*sy),open?uiHoverTexture:uiDisabledTexture);
+                Rect roomCard=new Rect(x,330*sy,205*sx,195*sy);
+                if(open && GUI.Button(roomCard,GUIContent.none,GUIStyle.none))
+                    StartCoroutine(EnterStoryDoor(i));
+                GUI.DrawTexture(roomCard,open?uiHoverTexture:uiDisabledTexture);
+                GUI.DrawTexture(new Rect(x,330*sy,205*sx,6*sy),uiAccentTexture);
                 GUI.Label(new Rect(x+16*sx,350*sy,175*sx,48*sy),"КОМНАТА 0"+(i+1),menuSubStyle);
-                string state=open?opponentNames[i]+"\\nДоступна":"ЗАПЕРТО\\nПобеди босса";
+                string state=open?opponentNames[i]+"\nДОСТУПНА":"ЗАПЕРТО\nПОБЕДИ БОССА";
                 GUI.Label(new Rect(x+16*sx,408*sy,175*sx,70*sy),state,menuSmallStyle);
+                GUI.Label(new Rect(x+16*sx,490*sy,175*sx,22*sy),open?"НАЖМИ, ЧТОБЫ ВОЙТИ":"СНАЧАЛА ПОБЕДИ",menuSmallStyle);
             }
         }
     }
@@ -576,7 +609,20 @@ public class Game : MonoBehaviour {
         menu=false; msg=endless?"Выживайте как можно дольше":"Первый босс ждёт вашего хода"; engine="";
         Diag("Gameplay started; camera="+(cam?cam.name:"NULL")+"; active shader="+(tiles[0] && tiles[0].GetComponent<Renderer>() ? tiles[0].GetComponent<Renderer>().sharedMaterial.shader.name : "not available"));
         CreateOpponent();
-        camPos=new Vector3(3.5f,11,-5); camLook=new Vector3(3.5f,0,3);
+        RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight=new Color(.26f,.29f,.34f);
+        RenderSettings.fog=true; RenderSettings.fogMode=FogMode.Linear;
+        RenderSettings.fogColor=new Color(.018f,.024f,.035f);
+        RenderSettings.fogStartDistance=24f; RenderSettings.fogEndDistance=58f;
+        cam.enabled=true; cam.cullingMask=~0; cam.fieldOfView=44f;
+        cam.nearClipPlane=.1f; cam.farClipPlane=500f;
+        camPos=new Vector3(3.5f,10.5f,-8.5f);
+        camLook=new Vector3(3.5f,1.1f,4.8f);
+        look=camLook;
+        cam.transform.position=camPos;
+        cam.transform.LookAt(camLook);
+        Diag("Gameplay camera reset: pos="+camPos+" look="+camLook+" fov="+cam.fieldOfView+
+            "; activeWorld="+gameWorld.gameObject.activeSelf);
         Redraw(); Show();
     }
 
